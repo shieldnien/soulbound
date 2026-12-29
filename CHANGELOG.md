@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.8.1] - 2026-12-29
+
+- Corregido parpadeo del modelo 3D: solo se recarga cuando cambia la tarjeta/unidad mostrada.
+
 ## [0.8.0] - 2026-12-29
 
 - Saltos de línea de la interfaz cambiados a `|n` (formato WoW) y texto con ajuste de línea.

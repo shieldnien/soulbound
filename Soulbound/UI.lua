@@ -158,26 +158,33 @@ end
 local function ShowCardModel(panel, candidate)
     local model = panel.model
     if not model then return end
-    if model.Hide then model:Hide() end
-    if model.ClearModel then pcall(function() model:ClearModel() end) end
 
     local name = candidate and candidate.name
     local isDemo = candidate and (candidate.source == "DEMO" or candidate.source == "demo")
+    local desiredUnit = nil
 
-    -- Dummy/demo: show local player as a 3D preview.
-    if isDemo and TrySetUnitModel(model, "player") then return end
-
-    -- Real player: only when currently visible as target/mouseover.
-    if name then
-        if type(UnitIsUnit) == "function" then
-            local sameTarget, sameMouseover = false, false
-            pcall(function() sameTarget = UnitIsUnit("target", name) end)
-            pcall(function() sameMouseover = UnitIsUnit("mouseover", name) end)
-            if sameTarget and TrySetUnitModel(model, "target") then return end
-            if sameMouseover and TrySetUnitModel(model, "mouseover") then return end
-        end
+    if isDemo then
+        desiredUnit = "player"
+    elseif name and type(UnitIsUnit) == "function" then
+        local sameTarget, sameMouseover = false, false
+        pcall(function() sameTarget = UnitIsUnit("target", name) end)
+        pcall(function() sameMouseover = UnitIsUnit("mouseover", name) end)
+        if sameTarget then desiredUnit = "target"
+        elseif sameMouseover then desiredUnit = "mouseover" end
     end
 
+    local key = (candidate and candidate.key or "") .. ":" .. (desiredUnit or "")
+    if panel.modelKey == key then
+        -- Keep the existing model; only make sure visibility matches.
+        if desiredUnit then model:Show() else model:Hide() end
+        return
+    end
+    panel.modelKey = key
+
+    if model.ClearModel then pcall(function() model:ClearModel() end) end
+    if desiredUnit and TrySetUnitModel(model, desiredUnit) then
+        return
+    end
     model:Hide()
 end
 
