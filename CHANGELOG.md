@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.7.0] - 2026-12-29
+
+- La pestaña **Cerca** pasa a llamarse **Descubrir** y muestra tarjetas tipo Tinder apiladas (una sobre otra).
+- Las tarjetas de jugadores con perfil de Soulbound se guardan localmente y permanecen como descubrimientos mientras sigas en la misma zona.
+- Estado simplificado con zona, gente cerca y número de tarjetas.
+
 ## [0.6.4] - 2026-12-29
 
 - Eliminado el comando `/sb prueba` y su marco de diagnóstico visual.

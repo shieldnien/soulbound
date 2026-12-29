@@ -140,13 +140,14 @@ local function RefreshDiscover()
     local nearby = ns.Comm.GetNearby()
     local zone = ns.Comm.GetCurrentZone()
     panel.status:SetText(string.format(L.ZONE_STATUS,
-        zone ~= "" and zone or "-", #nearby))
+        zone ~= "" and zone or "-", #nearby, #candidateOrder))
 
     if #candidateOrder == 0 then
         currentCandidate = nil
         panel.likeBadge:SetShown(false)
         panel.empty:Show()
         panel.card:Hide()
+        for _, s in ipairs(panel.stack or {}) do s:Hide() end
         return
     end
 
@@ -154,8 +155,13 @@ local function RefreshDiscover()
     local p = currentCandidate.profile
     panel.empty:Hide()
     panel.card:Show()
+    if panel.stack then
+        panel.stack[1]:SetShown(#candidateOrder >= 2)
+        panel.stack[2]:SetShown(#candidateOrder >= 3)
+    end
 
     panel.likeBadge:SetShown(Matches.HasIncomingLike(db.state, currentCandidate.name))
+    panel.counter:SetText(#candidateOrder > 1 and ("1 / " .. #candidateOrder) or "")
     if p then
         panel.title:SetText(string.format("%s  ·  %s %s", p.name or currentCandidate.name, L.LEVEL, tostring(p.level or "?")))
         local details = { p.race, p.class, p.faction, p.zone }
@@ -173,11 +179,11 @@ local function RefreshDiscover()
         panel.interests:SetText(L.INTERESTS .. ": " .. ((p.interests ~= "") and p.interests or "—"))
         panel.bio:SetText(p.bio or "")
     else
-        panel.title:SetText(string.format(L.PROFILE_UNKNOWN, currentCandidate.name))
-        panel.details:SetText("")
+        panel.title:SetText(currentCandidate.name)
+        panel.details:SetText(L.PROFILE_UNKNOWN_NOADDON or L.NAMEPLATE_HINT)
         panel.looking:SetText("")
-        panel.interests:SetText(L.NAMEPLATE_HINT)
-        panel.bio:SetText("")
+        panel.interests:SetText("")
+        panel.bio:SetText(L.NAMEPLATE_HINT)
     end
 end
 
@@ -338,6 +344,15 @@ local function BuildUI()
     discover.empty:SetPoint("TOPRIGHT", -20, -60)
     discover.empty:SetJustifyH("CENTER")
 
+    -- Tinder-like stack: cards behind hint at more discoveries.
+    discover.stack = {}
+    local stack2 = MakePanel(discover, 304, 216, { 0.16, 0.11, 0.22, 0.9 })
+    stack2:SetPoint("TOPLEFT", 20, -26)
+    local stack1 = MakePanel(discover, 312, 216, { 0.18, 0.13, 0.24, 0.95 })
+    stack1:SetPoint("TOPLEFT", 16, -30)
+    discover.stack[1] = stack1
+    discover.stack[2] = stack2
+
     local card = MakePanel(discover, 320, 216, COLORS.panel)
     card:SetPoint("TOPLEFT", 12, -34)
     discover.title = MakeText(card, "", 16, COLORS.accent)
@@ -347,6 +362,9 @@ local function BuildUI()
     discover.likeBadge:SetPoint("TOPRIGHT", -14, -14)
     discover.likeBadge:SetJustifyH("RIGHT")
     discover.likeBadge:Hide()
+    discover.counter = MakeText(card, "", 11, COLORS.muted)
+    discover.counter:SetPoint("TOPRIGHT", -14, -30)
+    discover.counter:SetJustifyH("RIGHT")
     discover.details = MakeText(card, "", 12, COLORS.muted)
     discover.details:SetPoint("TOPLEFT", 16, -42)
     discover.details:SetPoint("TOPRIGHT", -16, -42)
