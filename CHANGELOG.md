@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.9.19] - 2026-12-29
+
+- Retrato con fondo negro y 4px más de separación respecto al texto inferior.
+
 ## [0.9.18] - 2026-12-29
 
 - Corregido mapeo de clases en español (femenino) para iconos de clase en dummies/perfiles.

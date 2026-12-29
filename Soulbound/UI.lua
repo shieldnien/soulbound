@@ -698,7 +698,7 @@ local function BuildUI()
         local modelBg = card:CreateTexture(nil, "BORDER")
         modelBg:SetPoint("TOP", 0, -8)
         modelBg:SetSize(128, 128)
-        modelBg:SetColorTexture(0.08, 0.06, 0.12, 1)
+        modelBg:SetColorTexture(0, 0, 0, 1)
         card.modelBg = modelBg
 
         local portraitFrame = CreateFrame("Frame", nil, card, BackdropTemplateMixin and "BackdropTemplate" or nil)
@@ -716,13 +716,13 @@ local function BuildUI()
         end
 
         card.likeBadge = MakeText(card, "♥ " .. L.LIKE_BACK .. "!", 11, { 1, 0.55, 0.72, 1 })
-        card.likeBadge:SetPoint("TOP", 0, -(8 + 128 + 2))
+        card.likeBadge:SetPoint("TOP", 0, -(8 + 128 + 6))
         card.likeBadge:SetJustifyH("CENTER")
         card.likeBadge:Hide()
 
         card.title = MakeText(card, "", 16, { 1, 0.88, 0.45, 1 })
-        card.title:SetPoint("TOPLEFT", 10, -(8 + 128 + 10))
-        card.title:SetPoint("TOPRIGHT", -10, -(8 + 128 + 10))
+        card.title:SetPoint("TOPLEFT", 10, -(8 + 128 + 14))
+        card.title:SetPoint("TOPRIGHT", -10, -(8 + 128 + 14))
         card.title:SetJustifyH("CENTER")
 
         -- faction left of name, class right of level (repositioned after title text is set)
@@ -736,18 +736,18 @@ local function BuildUI()
         card.classIcon:Hide()
 
         card.details = MakeText(card, "", 11, COLORS.muted)
-        card.details:SetPoint("TOPLEFT", 10, -(8 + 128 + 34))
-        card.details:SetPoint("TOPRIGHT", -10, -(8 + 128 + 34))
+        card.details:SetPoint("TOPLEFT", 10, -(8 + 128 + 38))
+        card.details:SetPoint("TOPRIGHT", -10, -(8 + 128 + 38))
         card.details:SetJustifyH("CENTER")
 
         local divider = card:CreateTexture(nil, "ARTWORK")
-        divider:SetPoint("TOPLEFT", 18, -(8 + 128 + 74))
-        divider:SetPoint("TOPRIGHT", -18, -(8 + 128 + 74))
+        divider:SetPoint("TOPLEFT", 18, -(8 + 128 + 78))
+        divider:SetPoint("TOPRIGHT", -18, -(8 + 128 + 78))
         if divider.SetHeight then divider:SetHeight(1) end
         divider:SetColorTexture(0.85, 0.72, 0.25, 0.18)
         card.divider = divider
 
-        local scroll = MakeScrollArea(card, -(8 + 128 + 82), 8)
+        local scroll = MakeScrollArea(card, -(8 + 128 + 86), 8)
         card.scroll = scroll
         local child = scroll.child
 
