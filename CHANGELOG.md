@@ -1,9 +1,11 @@
 # Changelog
 
-## [0.6.1] - 2026-12-29
+## [0.6.2] - 2026-12-29
 
-- **Corrección crítica de la interfaz en blanco/transparente**: `MakeText` usaba `GameFontNormal` + `FontString:GetFont()` + `SetFont()`, que en Forever 1.60.1 puede devolver fuentes secretas y hacer fallar la creación del primer texto, dejando la ventana vacía. Ahora se crean fuentes propias con `STANDARD_TEXT_FONT` (sin `GetFont()`), con fallback seguro.
-- La ventana se oculta inmediatamente al crearse y la inicialización va protegida con `pcall`, mostrando cualquier error en el chat en vez de dejar un cuadrado vacío.
+- **Corrección de la causa raíz de la interfaz vacía**: `Locale.lua` exponía `ns.L` como función, pero `UI.lua` y `Core.lua` accedían a los textos como tabla (`L.ADDON_TITLE`, `L.STATUS`...), por lo que **todos los textos eran `nil`** y la ventana quedaba como un rectángulo sin contenido. Ahora `ns.L` es una tabla con fallback a `esES`.
+- Además, `MakeText` ya no usa `GameFontNormal` + `FontString:GetFont()` + `SetFont()` (que en Forever 1.60.1 puede devolver fuentes secretas): crea fuentes propias con `STANDARD_TEXT_FONT`, con fallback seguro.
+- La ventana se oculta al crearse y la inicialización va protegida con `pcall`, mostrando cualquier error en el chat en vez de dejar un cuadrado vacío.
+- Añadida prueba de humo de carga completa de los archivos con una API simulada.
 
 ## [0.6.0] - 2026-12-29
 

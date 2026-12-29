@@ -103,6 +103,9 @@ if type(GetLocale) == "function" then
     end
 end
 
-ns.L = function(key)
-    return (L[locale] and L[locale][key]) or L.esES[key] or key
-end
+-- Exposed as a table (L.KEY) with fallback to esES; never nil.
+ns.L = setmetatable({}, {
+    __index = function(_, key)
+        return (L[locale] and L[locale][key]) or L.esES[key] or key
+    end,
+})
