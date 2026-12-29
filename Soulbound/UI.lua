@@ -539,6 +539,36 @@ local function RefreshProfile()
     panel.bio:SetText(db.profile.bio or "")
     panel.interests:SetText(db.profile.interests or "")
     panel.lookingFor:SetText(db.profile.lookingFor or "")
+
+    local preview = panel.preview
+    if not preview then return end
+    local p = (ns.Profile and ns.Profile.Build and ns.Profile.Build(db)) or db.profile or {}
+    local myName = (p and p.name) or (UnitName and UnitName("player")) or ""
+    preview.title:SetText(string.format("%s  · %s %s", myName, L.LEVEL, tostring(p.level or "?")))
+    if SetClassIconTexture then SetClassIconTexture(preview.classIcon, p) end
+    if SetFactionIcon then SetFactionIcon(preview.factionIcon, p.faction) end
+    -- position icons next to name in compact card
+    if preview.factionIcon and preview.factionIcon.ClearAllPoints then
+        preview.factionIcon:ClearAllPoints()
+        preview.factionIcon:SetPoint("TOPLEFT", 104, -32)
+    end
+    if preview.classIcon and preview.classIcon.ClearAllPoints then
+        preview.classIcon:ClearAllPoints()
+        preview.classIcon:SetPoint("TOPLEFT", 126, -32)
+    end
+
+    local lines = {}
+    if p.race and p.race ~= "" then lines[#lines+1] = p.race end
+    if p.zone and p.zone ~= "" then lines[#lines+1] = p.zone end
+    if p.guild and p.guild ~= "" then lines[#lines+1] = "<" .. p.guild .. ">" end
+    preview.details:SetText(table.concat(lines, "\n"))
+
+    local bio = (db.profile and db.profile.bio) or p.bio or ""
+    preview.bio:SetText(bio)
+
+    -- portrait: show player
+    local fakeCandidate = { key = "player", name = myName, profile = p, source = "DEMO" }
+    if ShowCardModel then ShowCardModel(preview, fakeCandidate) end
 end
 
 local function SelectTab(tab)
@@ -991,28 +1021,71 @@ local function BuildUI()
     profile:SetAllPoints()
     profile:Hide()
     panels.profile = profile
-    profile.toggle = MakeFlatButton(profile, "", 300, 30, { 0.16, 0.14, 0.12, 1 }, function()
+
+    profile.toggle = MakeFlatButton(profile, "", 280, 30, { 0.16, 0.14, 0.12, 1 }, function()
         db.settings.shareProfile = not db.settings.shareProfile
         RefreshProfile()
     end)
-    profile.toggle.label:SetJustifyH("LEFT")
-    profile.toggle.label:SetPoint("LEFT", 12, 0)
-    profile.toggle.label:SetPoint("RIGHT", -12, 0)
-    profile.toggle:SetPoint("TOPLEFT", 12, -12)
+    profile.toggle.label:SetJustifyH("CENTER")
+    profile.toggle.label:ClearAllPoints()
+    profile.toggle.label:SetPoint("CENTER", 0, 0)
+    profile.toggle:SetPoint("TOP", 0, -8)
 
-    profile.lookingFor = MakeEditBox(profile, L.LOOKING_FOR_LABEL, 300, L.LOOKING_FOR_LABEL)
-    profile.lookingFor:SetPoint("TOPLEFT", 12, -56)
-    profile.interests = MakeEditBox(profile, L.INTERESTS_LABEL, 300, L.INTERESTS_LABEL)
-    profile.interests:SetPoint("TOPLEFT", 12, -120)
-    profile.bio = MakeEditBox(profile, L.BIO_LABEL, 300, L.BIO_LABEL)
-    profile.bio:SetPoint("TOPLEFT", 12, -184)
+    -- Player preview card
+    local pCard = MakePanel(profile, 280, 150, { 0.10, 0.09, 0.12, 1 })
+    pCard:SetPoint("TOP", 0, -44)
+    profile.preview = pCard
 
-    MakeFlatButton(profile, L.SAVE, 120, 30, { 0.45, 0.16, 0.26, 1 }, function()
+    local pPortrait = pCard:CreateTexture(nil, "ARTWORK")
+    pPortrait:SetSize(84, 84)
+    pPortrait:SetPoint("TOPLEFT", 10, -10)
+    pPortrait:Hide()
+    pCard.model = pPortrait
+    local pBg = pCard:CreateTexture(nil, "BORDER")
+    pBg:SetPoint("TOPLEFT", 10, -10)
+    pBg:SetSize(84, 84)
+    pBg:SetColorTexture(0, 0, 0, 1)
+    pCard.modelBg = pBg
+
+    pCard.title = MakeText(pCard, "", 14, { 1, 0.88, 0.45, 1 })
+    pCard.title:SetPoint("TOPLEFT", 104, -12)
+    pCard.title:SetPoint("TOPRIGHT", -10, -12)
+    pCard.title:SetJustifyH("LEFT")
+
+    pCard.factionIcon = pCard:CreateTexture(nil, "ARTWORK")
+    pCard.factionIcon:SetSize(16, 16)
+    pCard.factionIcon:SetPoint("TOPLEFT", 104, -32)
+    pCard.factionIcon:Hide()
+    pCard.classIcon = pCard:CreateTexture(nil, "ARTWORK")
+    pCard.classIcon:SetSize(16, 16)
+    pCard.classIcon:SetPoint("TOPLEFT", 124, -32)
+    pCard.classIcon:Hide()
+
+    pCard.details = MakeText(pCard, "", 11, COLORS.muted)
+    pCard.details:SetPoint("TOPLEFT", 104, -52)
+    pCard.details:SetPoint("TOPRIGHT", -10, -52)
+    pCard.details:SetJustifyH("LEFT")
+
+    pCard.bio = MakeText(pCard, "", 11, { 0.88, 0.85, 0.80, 1 })
+    pCard.bio:SetPoint("TOPLEFT", 10, -102)
+    pCard.bio:SetPoint("BOTTOMRIGHT", -10, 8)
+    pCard.bio:SetJustifyH("LEFT")
+
+    profile.lookingFor = MakeEditBox(profile, L.LOOKING_FOR_LABEL, 280, L.LOOKING_FOR_LABEL)
+    profile.lookingFor:SetPoint("TOP", 0, -202)
+    profile.interests = MakeEditBox(profile, L.INTERESTS_LABEL, 280, L.INTERESTS_LABEL)
+    profile.interests:SetPoint("TOP", 0, -258)
+    profile.bio = MakeEditBox(profile, L.BIO_LABEL, 280, L.BIO_LABEL)
+    profile.bio:SetPoint("TOP", 0, -314)
+
+    profile.save = MakeFlatButton(profile, L.SAVE, 140, 30, { 0.45, 0.16, 0.26, 1 }, function()
         db.profile.lookingFor = Protocol.Sanitize(profile.lookingFor:GetText(), 40)
         db.profile.interests = Protocol.Sanitize(profile.interests:GetText(), 40)
         db.profile.bio = Protocol.Sanitize(profile.bio:GetText(), 100)
+        if RefreshProfile then RefreshProfile() end
         print("|cffFF6B9DSoulbound:|r", L.PROFILE_SAVED)
-    end):SetPoint("TOPLEFT", 12, -260)
+    end)
+    profile.save:SetPoint("TOP", 0, -366)
     mainFrame:Hide()
     SelectTab("discover")
 end

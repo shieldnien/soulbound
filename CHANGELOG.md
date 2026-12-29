@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.9.21] - 2026-12-29
+
+- Perfil: vista previa de tu propia tarjeta entre el botón superior y Guardar.
+- Botones de Perfil (compartir/guardar) centrados.
+
 ## [0.9.20] - 2026-12-29
 
 - Quitado el indicador "Devolver like" de las tarjetas.
