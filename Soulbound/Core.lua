@@ -10,6 +10,7 @@ local DEFAULTS = {
         shareProfile = false, -- privacy first: nothing is broadcast until opted in
         broadcastInterval = 300,
         debug = false,
+        seenIntro = false,
     },
     profile = {
         bio = "",
@@ -17,6 +18,7 @@ local DEFAULTS = {
         lookingFor = "",
     },
     candidates = {},
+    discovered = {},
     state = nil,
     blocked = {},
 }
@@ -31,6 +33,7 @@ local function InitDatabase()
     db.settings = db.settings or {}
     db.profile = db.profile or {}
     db.candidates = db.candidates or {}
+    db.discovered = db.discovered or {}
     db.blocked = db.blocked or {}
 
     for key, value in pairs(DEFAULTS.settings) do
@@ -82,6 +85,21 @@ local function HandleCommand(input)
 
     if cmd == "" or cmd == "abrir" then
         ns.UI.Toggle()
+    elseif cmd == "buscar" or cmd == "search" then
+        local sent = ns.Comm.Discover()
+        if sent > 0 then
+            Print(L.SEARCH_STARTED)
+        else
+            Print(L.SEARCH_NONE)
+        end
+    elseif cmd == "estado" or cmd == "status" then
+        local known = 0
+        for _ in pairs(db.candidates) do known = known + 1 end
+        local discovered = 0
+        for _ in pairs(db.discovered) do discovered = discovered + 1 end
+        Print(string.format(L.STATUS,
+            db.settings.shareProfile and L.PUBLIC or L.PRIVATE,
+            known, discovered, #Matches.GetMatches(db.state)))
     elseif cmd == "perfil" or cmd == "profile" then
         ns.UI.ShowProfile()
     elseif cmd == "matches" then
@@ -115,6 +133,10 @@ local function HandleCommand(input)
     end
 end
 
+SLASH_SOULBOUND1 = "/soulbound"
+SLASH_SOULBOUND2 = "/sb"
+SlashCmdList["SOULBOUND"] = HandleCommand
+
 local eventFrame = CreateFrame("Frame", "SoulboundCoreFrame")
 eventFrame:RegisterEvent("PLAYER_LOGIN")
 eventFrame:RegisterEvent("PLAYER_ENTERING_WORLD")
@@ -126,14 +148,18 @@ eventFrame:SetScript("OnEvent", function(_, event, ...)
         db = InitDatabase()
         ns.Comm.Init(db, callbacks)
         ns.UI.Init(db)
-        SLASH_SOULBOUND1 = "/soulbound"
-        SLASH_SOULBOUND2 = "/sb"
-        SlashCmdList["SOULBOUND"] = HandleCommand
 
         if type(C_Timer) == "table" and type(C_Timer.NewTicker) == "function" then
             C_Timer.NewTicker(db.settings.broadcastInterval or 300, function()
                 ns.Comm.BroadcastProfile(false)
             end)
+        end
+
+        -- First run: make the addon visible and explain the opt-in flow.
+        if not db.settings.seenIntro then
+            db.settings.seenIntro = true
+            Print(L.INTRO)
+            ns.UI.Toggle("discover")
         end
     elseif event == "PLAYER_ENTERING_WORLD" then
         if db then ns.Comm.BroadcastProfile(false) end

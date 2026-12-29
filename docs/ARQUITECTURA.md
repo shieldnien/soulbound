@@ -21,12 +21,13 @@ Cada archivo recibe `(ADDON_NAME, ns)` como argumentos del chunk, el patrón est
 ## Flujo de datos
 
 ```text
-Jugador A (opt-in)                         Jugador B (opt-in)
-    |  HELLO (GUILD / PARTY / RAID)           |
+Jugador A                                  Jugador B
+    |  PING (WHISPER, /sb buscar)             |
     |---------------------------------------->|
-    |                     PROFILE (WHISPER)   |
+    |     PROFILE si B comparte, o ACK private |
     |<----------------------------------------|
-    |  perfil A se guarda en db.candidates    |
+    |  db.discovered[B] = { hasAddon = true } |
+    |  db.candidates[B] si compartió perfil  |
     |                                         |
     |  LIKE (WHISPER)                         |
     |---------------------------------------->|
@@ -37,6 +38,8 @@ Jugador A (opt-in)                         Jugador B (opt-in)
     |<----------------------------------------|
     |  ambos ven el match en su lista         |
 ```
+
+Además, con `shareProfile = true`, `HELLO` se difunde periódicamente a `GUILD`, `PARTY` y `RAID` / `INSTANCE_CHAT`.
 
 Tanto `Matches.Decide` (like local) como `Matches.ReceiveLike` (like remoto) pueden disparar el match; el mensaje `MATCH` evita desincronizaciones cuando un like llega antes de que el otro jugador haya pulsado el botón.
 

@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.2.0] - 2026-12-29
+
+- Descubrimiento activo: `/sb buscar` y botón *Buscar jugadores* envían `PING` a miembros conectados de hermandad/grupo/raid; quienes tienen el addon responden `PROFILE` (si comparten perfil) o `ACK` (sin datos personales).
+- Bienvenida y apertura automática de la ventana en el primer inicio.
+- Indicador de estado en Descubrir (jugadores detectados y visibilidad del propio perfil) y comando `/sb estado`.
+- Registro de slash commands al cargar el archivo y font de respaldo para asegurar que los textos se vean en todos los clientes.
+
 ## [0.1.0] - 2026-12-29
 
 - Base del repositorio para WoW Forever 1.60.1 (`Interface: 16001`, `AllowLoadGameType: forever`).

@@ -2,12 +2,12 @@
 
 Addon de **WoW Forever 1.60.1** (Interface `16001`) para conocer gente dentro del juego con una mecánica tipo *Tinder*: descubres perfiles de otros jugadores, das **Me gusta** o **Pasas**, y cuando ambos se gustan se genera un **match** con acceso directo al susurro.
 
-> **Estado:** base del repositorio (v0.1.0). Incluye un addon instalable con el flujo mínimo completo, protocolo de comunicación documentado, pruebas unitarias y empaquetado automático. Todavía **no** tiene servidor central ni canal global.
+> **Estado:** base del repositorio (v0.2.0). Incluye un addon instalable con el flujo mínimo completo, protocolo de comunicación documentado, pruebas unitarias y empaquetado automático. Todavía **no** tiene servidor central ni canal global.
 
 ## Qué incluye esta base
 
 - **Perfil opt-in**: tus datos personales (bio, intereses, qué buscas) no se comparten hasta que activas *Compartir mi perfil*.
-- **Descubrimiento local**: difusión periódica del perfil en `GUILD`, `PARTY`, `RAID` / `INSTANCE_CHAT`, y respuesta directa por susurro (`WHISPER`).
+- **Descubrimiento activo**: `/sb buscar` (o el botón *Buscar jugadores*) pregunta por susurro a tu hermandad y grupo quién tiene Soulbound; además hay difusión periódica en `GUILD`, `PARTY`, `RAID` / `INSTANCE_CHAT`.
 - **Deck de perfiles**: tarjeta con nombre, nivel, raza, clase, facción, zona, hermandad, bio e intereses, con botones *Me gusta*, *Pasar* y *Bloquear*.
 - **Matches mutuos**: state machine que detecta el like recíproco, guarda la lista de matches y permite susurrar con un clic.
 - **Comandos** y ventana movible sin dependencias externas (sin Ace3 ni bibliotecas de terceros).
@@ -15,7 +15,7 @@ Addon de **WoW Forever 1.60.1** (Interface `16001`) para conocer gente dentro de
 
 ## Instalación en WoW Forever
 
-1. Descarga `Soulbound-0.1.0.zip` desde [Releases](../../releases) (o genera tu propio zip con `./scripts/package.sh`).
+1. Descarga `Soulbound-0.2.0.zip` desde [Releases](../../releases) (o genera tu propio zip con `./scripts/package.sh`).
 2. Extrae la carpeta `Soulbound` (la que contiene `Soulbound.toc`) en:
 
    ```
@@ -31,6 +31,8 @@ Addon de **WoW Forever 1.60.1** (Interface `16001`) para conocer gente dentro de
 | Comando | Acción |
 | --- | --- |
 | `/sb`, `/soulbound` | Abre/cierra la ventana |
+| `/sb buscar` | Pregunta a hermandad y grupo quién tiene Soulbound |
+| `/sb estado` | Muestra tu visibilidad, perfiles conocidos y matches |
 | `/sb perfil` | Abre la pestaña de perfil y opciones de privacidad |
 | `/sb matches` | Abre la lista de matches |
 | `/sb like <jugador>` | Envía un like a un jugador (aunque no esté en tu grupo) |
@@ -43,7 +45,8 @@ Addon de **WoW Forever 1.60.1** (Interface `16001`) para conocer gente dentro de
 
 - El perfil **empieza apagado**. Solo se difunde cuando lo activas explícitamente.
 - La comunicación usa el canal de addons del propio juego (`C_ChatInfo.SendAddonMessage*`), con límite de **255 bytes** por mensaje y *throttling* del servidor (10 mensajes/segundo por prefijo).
-- Solo funciona con jugadores que también tengan Soulbound instalado y estén conectados dentro de tu hermandad, grupo o alcance de susurro.
+- Solo funciona con jugadores que también tengan Soulbound instalado y estén conectados dentro de tu hermandad, grupo o alcance de susurro. Si nadie más lo tiene instalado, el mazo de Descubrir estará vacío: usa `/sb estado` para comprobarlo.
+- Quien no haya activado *Compartir mi perfil* solo responde `ACK` ("tengo el addon"), sin enviar ningún dato personal.
 - Las cuentas de prueba/veterano de Forever **no pueden enviar mensajes de addon**.
 - Nunca se envía información a servidores externos; todo se guarda en `SoulboundDB` (SavedVariables locales).
 

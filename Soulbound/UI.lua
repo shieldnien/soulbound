@@ -39,12 +39,12 @@ end
 
 local function MakeText(parent, text, size, color)
     local fs = parent:CreateFontString(nil, "ARTWORK")
-    if type(GameFontNormal) == "table" then
+    if GameFontNormal ~= nil then
         fs:SetFontObject(GameFontNormal)
     end
     if size then
         local fontPath = fs:GetFont()
-        if fontPath then fs:SetFont(fontPath, size) end
+        fs:SetFont(fontPath or "Fonts\\FRIZQT__.TTF", size)
     end
     fs:SetText(text or "")
     fs:SetJustifyH("LEFT")
@@ -114,6 +114,16 @@ end
 local function RefreshDiscover()
     BuildCandidateOrder()
     local panel = panels.discover
+
+    local withAddon, sharing = 0, 0
+    db.discovered = db.discovered or {}
+    for key, entry in pairs(db.discovered) do
+        withAddon = withAddon + 1
+        if entry.shared or db.candidates[key] then sharing = sharing + 1 end
+    end
+    panel.status:SetText(string.format(L.DISCOVERY_STATUS,
+        withAddon, sharing, db.settings.shareProfile and L.PUBLIC or L.PRIVATE))
+
     if #candidateOrder == 0 then
         currentCandidate = nil
         panel.empty:Show()
@@ -237,49 +247,57 @@ local function BuildUI()
     -- Discover tab
     local discover = MakePanel(content, 344, 390, { 0, 0, 0, 0 })
     discover:SetAllPoints()
+    discover.status = MakeText(discover, "", 11, COLORS.muted)
+    discover.status:SetPoint("TOPLEFT", 12, -6)
+    discover.status:SetPoint("TOPRIGHT", -12, -6)
+    discover.status:SetJustifyH("CENTER")
     discover.empty = MakeText(discover, L.NO_CANDIDATES, 13, COLORS.muted)
-    discover.empty:SetPoint("TOPLEFT", 20, -30)
-    discover.empty:SetPoint("TOPRIGHT", -20, -30)
+    discover.empty:SetPoint("TOPLEFT", 20, -60)
+    discover.empty:SetPoint("TOPRIGHT", -20, -60)
     discover.empty:SetJustifyH("CENTER")
 
-    local card = MakePanel(discover, 320, 280, COLORS.panel)
-    card:SetPoint("TOPLEFT", 12, -12)
+    local card = MakePanel(discover, 320, 248, COLORS.panel)
+    card:SetPoint("TOPLEFT", 12, -34)
     discover.title = MakeText(card, "", 16, COLORS.accent)
-    discover.title:SetPoint("TOPLEFT", 16, -16)
-    discover.title:SetPoint("TOPRIGHT", -16, -16)
+    discover.title:SetPoint("TOPLEFT", 16, -14)
+    discover.title:SetPoint("TOPRIGHT", -16, -14)
     discover.details = MakeText(card, "", 12, COLORS.muted)
-    discover.details:SetPoint("TOPLEFT", 16, -46)
-    discover.details:SetPoint("TOPRIGHT", -16, -46)
+    discover.details:SetPoint("TOPLEFT", 16, -42)
+    discover.details:SetPoint("TOPRIGHT", -16, -42)
     discover.looking = MakeText(card, "", 13, { 1, 1, 1, 1 })
-    discover.looking:SetPoint("TOPLEFT", 16, -104)
-    discover.looking:SetPoint("TOPRIGHT", -16, -104)
+    discover.looking:SetPoint("TOPLEFT", 16, -94)
+    discover.looking:SetPoint("TOPRIGHT", -16, -94)
     discover.interests = MakeText(card, "", 13, { 1, 1, 1, 1 })
-    discover.interests:SetPoint("TOPLEFT", 16, -132)
-    discover.interests:SetPoint("TOPRIGHT", -16, -132)
+    discover.interests:SetPoint("TOPLEFT", 16, -122)
+    discover.interests:SetPoint("TOPRIGHT", -16, -122)
     discover.bio = MakeText(card, "", 13, { 0.9, 0.88, 0.92, 1 })
-    discover.bio:SetPoint("TOPLEFT", 16, -166)
-    discover.bio:SetPoint("BOTTOMRIGHT", -16, 16)
+    discover.bio:SetPoint("TOPLEFT", 16, -154)
+    discover.bio:SetPoint("BOTTOMRIGHT", -16, 12)
     discover.card = card
 
-    MakeButton(discover, L.LIKE, 100, 34, COLORS.like, function()
+    MakeButton(discover, L.LIKE, 100, 32, COLORS.like, function()
         if currentCandidate then
             ns.Comm.SendDecision(currentCandidate.entry.name, "LIKE")
             RefreshDiscover()
         end
-    end):SetPoint("TOPLEFT", 70, -310)
-    MakeButton(discover, L.PASS, 100, 34, COLORS.pass, function()
+    end):SetPoint("TOPLEFT", 70, -296)
+    MakeButton(discover, L.PASS, 100, 32, COLORS.pass, function()
         if currentCandidate then
             ns.Comm.SendDecision(currentCandidate.entry.name, "PASS")
             RefreshDiscover()
         end
-    end):SetPoint("TOPLEFT", 184, -310)
-    MakeButton(discover, L.BLOCK, 80, 24, { 0.24, 0.10, 0.12, 1 }, function()
+    end):SetPoint("TOPLEFT", 184, -296)
+    MakeButton(discover, L.SEARCH_PLAYERS, 224, 26, COLORS.accent, function()
+        ns.Comm.Discover()
+        RefreshDiscover()
+    end):SetPoint("TOPLEFT", 60, -336)
+    MakeButton(discover, L.BLOCK, 80, 22, { 0.24, 0.10, 0.12, 1 }, function()
         if currentCandidate then
             db.blocked[currentCandidate.key] = true
             print("|cffFF6B9DSoulbound:|r", string.format(L.BLOCKED, currentCandidate.entry.name))
             RefreshDiscover()
         end
-    end):SetPoint("TOPLEFT", 132, -352)
+    end):SetPoint("TOPLEFT", 132, -366)
     panels.discover = discover
 
     -- Matches tab

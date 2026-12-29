@@ -10,6 +10,7 @@ local db
 local callbacks = {}
 local lastBroadcast = 0
 local lastReply = {}
+local lastPing = {}
 local frame
 
 local function Debug(...)
@@ -129,6 +130,14 @@ local function OnAddonMessage(prefix, text, channel, sender)
     end
 
     local now = time()
+    db.discovered = db.discovered or {}
+    db.discovered[key] = {
+        name = msg.sender,
+        lastSeen = now,
+        hasAddon = true,
+        shared = false,
+    }
+
     if msg.type == "HELLO" or msg.type == "PROFILE" then
         local profile, perr = Protocol.DeserializeProfile(msg.payload)
         if not profile then
@@ -142,6 +151,7 @@ local function OnAddonMessage(prefix, text, channel, sender)
             lastSeen = now,
             source = channel,
         }
+        db.discovered[key].shared = true
         if callbacks.OnCandidatesChanged then callbacks.OnCandidatesChanged() end
 
         -- Answer HELLO with our own profile so both sides get a card.
@@ -150,6 +160,21 @@ local function OnAddonMessage(prefix, text, channel, sender)
             lastReply[key] = now
             SendProfile("WHISPER", sender)
         end
+
+    elseif msg.type == "PING" then
+        -- Reply without leaking any personal data unless the player opted in.
+        if db.settings.shareProfile and (now - (lastReply[key] or 0)) >= 60 then
+            lastReply[key] = now
+            SendProfile("WHISPER", sender)
+        elseif (now - (lastReply[key] or 0)) >= 60 then
+            lastReply[key] = now
+            SendPayload("ACK", "private", "WHISPER", sender, false)
+        end
+        if callbacks.OnCandidatesChanged then callbacks.OnCandidatesChanged() end
+
+    elseif msg.type == "ACK" then
+        db.discovered[key].shared = (msg.payload == "public")
+        if callbacks.OnCandidatesChanged then callbacks.OnCandidatesChanged() end
 
     elseif msg.type == "LIKE" then
         local result = Matches.ReceiveLike(db.state, msg.sender, now)
@@ -167,6 +192,77 @@ local function OnAddonMessage(prefix, text, channel, sender)
     elseif msg.type == "PASS" then
         Debug("received PASS from", sender)
     end
+end
+
+local function CollectGroupNames(names)
+    if type(GetNumGroupMembers) ~= "function" then return end
+    local count = GetNumGroupMembers() or 0
+    if type(IsInRaid) == "function" and IsInRaid() then
+        for i = 1, count do
+            if type(GetRaidRosterInfo) == "function" then
+                local name, _, _, _, _, _, _, online = GetRaidRosterInfo(i)
+                if name and online then names[name] = true end
+            end
+        end
+    else
+        for i = 1, count - 1 do
+            local name = (type(UnitName) == "function") and UnitName("party" .. i) or nil
+            if name then names[name] = true end
+        end
+    end
+end
+
+local function CollectGuildNames(names)
+    if type(GetNumGuildMembers) ~= "function" or type(GetGuildRosterInfo) ~= "function" then return end
+    if type(C_GuildInfo) == "table" and type(C_GuildInfo.GuildRoster) == "function" then
+        C_GuildInfo.GuildRoster()
+    end
+    local count = GetNumGuildMembers() or 0
+    for i = 1, math.min(count, 200) do
+        local name, _, _, _, _, _, _, online = GetGuildRosterInfo(i)
+        if name and online then names[name] = true end
+    end
+end
+
+-- Actively asks guild/party/raid members whether they run Soulbound.
+-- Respects privacy: opted-out players answer ACK (no profile data), never PROFILE.
+function Comm.Discover()
+    local names = {}
+    CollectGroupNames(names)
+    CollectGuildNames(names)
+
+    local now = time()
+    local queue = {}
+    for name in pairs(names) do
+        local key = Protocol.NormalizeName(name)
+        if key and not IsSelf(key) and not (db.blocked and db.blocked[key])
+            and (now - (lastPing[key] or 0)) >= 600 then
+            lastPing[key] = now
+            queue[#queue + 1] = name
+            if #queue >= 40 then break end
+        end
+    end
+
+    if db.settings.shareProfile then
+        Comm.BroadcastProfile(true)
+    end
+    if #queue == 0 then return 0 end
+
+    local function Flush(index)
+        for i = index, math.min(index + 3, #queue) do
+            SendPayload("PING", "", "WHISPER", queue[i], false)
+        end
+        local nextIndex = index + 4
+        if nextIndex <= #queue and type(C_Timer) == "table" and type(C_Timer.NewTimer) == "function" then
+            C_Timer.NewTimer(0.4, function() Flush(nextIndex) end)
+        elseif nextIndex <= #queue then
+            for i = nextIndex, #queue do
+                SendPayload("PING", "", "WHISPER", queue[i], false)
+            end
+        end
+    end
+    Flush(1)
+    return #queue
 end
 
 function Comm.Init(database, hooks)
