@@ -416,9 +416,6 @@ local function BuildUI()
     mainFrame:SetFrameStrata("DIALOG")
     mainFrame:SetMovable(true)
     mainFrame:EnableMouse(true)
-    mainFrame:RegisterForDrag("LeftButton")
-    mainFrame:SetScript("OnDragStart", mainFrame.StartMoving)
-    mainFrame:SetScript("OnDragStop", mainFrame.StopMovingOrSizing)
 
     if mainFrame.SetBackdrop then
         pcall(function()
@@ -444,6 +441,19 @@ local function BuildUI()
     local title = MakeText(mainFrame, L.ADDON_TITLE, 13, { 1, 0.82, 0, 1 })
     title:SetPoint("TOP", header, "TOP", 0, -14)
     title:SetJustifyH("CENTER")
+
+    -- Drag handle: only the title area moves the window (keeps card drag free).
+    local titleDrag = CreateFrame("Frame", nil, mainFrame)
+    titleDrag:SetSize(180, 28)
+    titleDrag:SetPoint("TOP", header, "TOP", 0, -2)
+    titleDrag:EnableMouse(true)
+    titleDrag:RegisterForDrag("LeftButton")
+    titleDrag:SetScript("OnDragStart", function()
+        mainFrame:StartMoving()
+    end)
+    titleDrag:SetScript("OnDragStop", function()
+        mainFrame:StopMovingOrSizing()
+    end)
 
     local close = CreateFrame("Button", nil, mainFrame, "UIPanelCloseButton")
     if close then

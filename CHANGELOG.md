@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.9.6] - 2026-12-29
+
+- Contenedor global de la UI más estrecho (360px) para simular una vista móvil, con layout interno ajustado (pestañas, tarjeta/stack/modelo, perfil y filas).
+- La ventana solo se arrastra desde el título "Soulbound" (área del label superior), para no interferir con futuros gestos de arrastre en las tarjetas.
+
 ## [0.9.5] - 2026-12-29
 
 - Todos los botones de la UI usan estilo WoW (`UIPanelButtonTemplate`) con fallback seguro.
