@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.9.14] - 2026-12-29
+
+- Rediseño visual de tarjeta (híbrido A+B): estilo WoW más limpio y moderno.
+- Retrato más grande con marco sutil, nombre/meta jerárquicos y separador.
+- Secciones de texto (Busca/Intereses/Bio) con etiquetas y scroll.
+
 ## [0.9.13] - 2026-12-29
 
 - Corregidos controles de Me gusta/Pasar (ya no están invertidos): izquierda = Pasar, derecha = Me gusta (botones y swipe).

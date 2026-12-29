@@ -629,74 +629,109 @@ local function BuildUI()
 
     local function SetupCardContent(card)
         local portrait = card:CreateTexture(nil, "ARTWORK")
-        portrait:SetSize(PORTRAIT, PORTRAIT)
-        portrait:SetPoint("TOP", 0, -8)
+        portrait:SetSize(136, 136)
+        portrait:SetPoint("TOP", 0, -10)
         portrait:Hide()
         card.model = portrait
 
         local modelBg = card:CreateTexture(nil, "BORDER")
-        modelBg:SetPoint("TOP", 0, -8)
-        modelBg:SetSize(PORTRAIT, PORTRAIT)
-        modelBg:SetColorTexture(0.08, 0.06, 0.12, 0.9)
+        modelBg:SetPoint("TOP", 0, -10)
+        modelBg:SetSize(136, 136)
+        modelBg:SetColorTexture(0.08, 0.06, 0.12, 1)
         card.modelBg = modelBg
 
-        card.title = MakeText(card, "", 15, COLORS.accent)
-        card.title:SetPoint("TOPLEFT", 10, -(8 + PORTRAIT + 8))
-        card.title:SetPoint("TOPRIGHT", -10, -(8 + PORTRAIT + 8))
-        card.title:SetJustifyH("CENTER")
+        -- subtle portrait frame
+        local portraitFrame = CreateFrame("Frame", nil, card, BackdropTemplateMixin and "BackdropTemplate" or nil)
+        portraitFrame:SetPoint("TOPLEFT", modelBg, "TOPLEFT", -2, 2)
+        portraitFrame:SetPoint("BOTTOMRIGHT", modelBg, "BOTTOMRIGHT", 2, -2)
+        if portraitFrame.SetBackdrop then
+            pcall(function()
+                portraitFrame:SetBackdrop({
+                    edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border",
+                    edgeSize = 14,
+                    insets = { left = 3, right = 3, top = 3, bottom = 3 },
+                })
+                portraitFrame:SetBackdropBorderColor(0.85, 0.72, 0.25, 0.9)
+            end)
+        end
 
-        card.likeBadge = MakeText(card, L.LIKE_BACK .. "!", 11, COLORS.accent)
-        card.likeBadge:SetPoint("TOP", 0, -(8 + PORTRAIT + 28))
+        card.likeBadge = MakeText(card, "♥ " .. L.LIKE_BACK .. "!", 11, { 1, 0.55, 0.72, 1 })
+        card.likeBadge:SetPoint("TOP", 0, -(10 + 136 + 2))
         card.likeBadge:SetJustifyH("CENTER")
         card.likeBadge:Hide()
 
-        local scroll = MakeScrollArea(card, -(8 + PORTRAIT + 44), 8)
+        card.title = MakeText(card, "", 16, { 1, 0.88, 0.45, 1 })
+        card.title:SetPoint("TOPLEFT", 10, -(10 + 136 + 16))
+        card.title:SetPoint("TOPRIGHT", -10, -(10 + 136 + 16))
+        card.title:SetJustifyH("CENTER")
+
+        card.details = MakeText(card, "", 11, COLORS.muted)
+        card.details:SetPoint("TOPLEFT", 10, -(10 + 136 + 36))
+        card.details:SetPoint("TOPRIGHT", -10, -(10 + 136 + 36))
+        card.details:SetJustifyH("CENTER")
+
+        -- divider
+        local divider = card:CreateTexture(nil, "ARTWORK")
+        divider:SetPoint("TOPLEFT", 18, -(10 + 136 + 56))
+        divider:SetPoint("TOPRIGHT", -18, -(10 + 136 + 56))
+        if divider.SetHeight then divider:SetHeight(1) end
+        divider:SetColorTexture(0.85, 0.72, 0.25, 0.18)
+        card.divider = divider
+
+        local scroll = MakeScrollArea(card, -(10 + 136 + 64), 8)
         card.scroll = scroll
         local child = scroll.child
 
-        card.details = MakeText(child, "", 12, COLORS.muted)
-        card.details:SetPoint("TOPLEFT", 0, 0)
-        card.details:SetPoint("TOPRIGHT", 0, 0)
-        card.details:SetJustifyH("CENTER")
+        local function MakeSectionLabel(text)
+            local fs = MakeText(child, text, 10, { 0.95, 0.78, 0.30, 1 })
+            fs:SetJustifyH("LEFT")
+            return fs
+        end
 
-        card.looking = MakeText(child, "", 12, { 1, 1, 1, 1 })
-        card.looking:SetPoint("TOPLEFT", 0, -34)
-        card.looking:SetPoint("TOPRIGHT", 0, -34)
-        card.looking:SetJustifyH("CENTER")
-
-        card.interests = MakeText(child, "", 12, { 1, 1, 1, 1 })
-        card.interests:SetPoint("TOPLEFT", 0, -68)
-        card.interests:SetPoint("TOPRIGHT", 0, -68)
-        card.interests:SetJustifyH("CENTER")
-
-        card.bio = MakeText(child, "", 12, { 0.9, 0.88, 0.92, 1 })
-        card.bio:SetPoint("TOPLEFT", 0, -102)
-        card.bio:SetPoint("TOPRIGHT", 0, -102)
-        card.bio:SetJustifyH("CENTER")
+        card.lookingLabel = MakeSectionLabel(L.LOOKING_FOR)
+        card.looking = MakeText(child, "", 12, { 0.95, 0.93, 0.88, 1 })
+        card.looking:SetJustifyH("LEFT")
+        card.interestsLabel = MakeSectionLabel(L.INTERESTS)
+        card.interests = MakeText(child, "", 12, { 0.95, 0.93, 0.88, 1 })
+        card.interests:SetJustifyH("LEFT")
+        card.bioLabel = MakeSectionLabel(L.BIO_LABEL)
+        card.bio = MakeText(child, "", 12, { 0.88, 0.85, 0.80, 1 })
+        card.bio:SetJustifyH("LEFT")
 
         card.LayoutText = function(self)
+            -- details is outside the scroll (meta line)
+            if self.details then
+                self.details:SetText(self._detailsText or "")
+            end
             local y = 0
-            local function place(fs, text)
-                fs:SetText(text or "")
-                local h = 0
-                if fs.GetStringHeight then
-                    pcall(function() h = fs:GetStringHeight() or 0 end)
-                end
-                if h < 14 then h = 14 end
-                if text and text ~= "" then
+            local function place(label, fs, text)
+                local has = text and text ~= ""
+                if has then
+                    if label then
+                        label:ClearAllPoints()
+                        label:SetPoint("TOPLEFT", 0, -y)
+                        label:SetPoint("TOPRIGHT", 0, -y)
+                        label:Show()
+                        y = y + 14
+                    end
                     fs:ClearAllPoints()
                     fs:SetPoint("TOPLEFT", 0, -y)
                     fs:SetPoint("TOPRIGHT", 0, -y)
+                    fs:SetText(text)
                     fs:Show()
-                    y = y + h + 8
+                    local h = 14
+                    if fs.GetStringHeight then pcall(function() h = fs:GetStringHeight() or 14 end) end
+                    if h < 14 then h = 14 end
+                    y = y + h + 10
                 else
+                    if label then label:Hide() end
                     fs:Hide()
+                    fs:SetText("")
                 end
             end
-            place(self.details, self._detailsText)
-            place(self.looking, self._lookingText)
-            place(self.interests, self._interestsText)
-            place(self.bio, self._bioText)
+            place(self.lookingLabel, self.looking, self._lookingText)
+            place(self.interestsLabel, self.interests, self._interestsText)
+            place(self.bioLabel, self.bio, self._bioText)
             if y < 1 then y = 1 end
             if self.scroll and self.scroll.child and self.scroll.child.SetHeight then
                 self.scroll.child:SetHeight(y + 8)
@@ -849,10 +884,10 @@ local function BuildUI()
         if button == "LeftButton" then SwipeEnd(self) end
     end)
 
-    MakeFlatButton(discover, L.PASS, 120, 30, COLORS.pass, function()
+    MakeFlatButton(discover, "X  " .. L.PASS, 120, 32, COLORS.pass, function()
         DoPass()
     end):SetPoint("TOP", -66, -348)
-    MakeFlatButton(discover, L.LIKE, 120, 30, COLORS.like, function()
+    MakeFlatButton(discover, "+  " .. L.LIKE, 120, 32, COLORS.like, function()
         DoLike()
     end):SetPoint("TOP", 66, -348)
 
