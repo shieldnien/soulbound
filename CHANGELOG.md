@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.7.2] - 2026-12-29
+
+- Endurecida la construcción de la UI: los paneles se registran/ocultan antes de crear sus hijos para evitar elementos sueltos si falla una carga parcial.
+
 ## [0.7.1] - 2026-12-29
 
 - Corregido error de inicialización en clientes donde `EditBox:SetHintText` no existe (`UI.lua`).

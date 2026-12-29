@@ -337,6 +337,8 @@ local function BuildUI()
     -- Discover tab
     local discover = MakePanel(content, 344, 390, { 0, 0, 0, 0 })
     discover:SetAllPoints()
+    discover:Hide()
+    panels.discover = discover
     discover.status = MakeText(discover, "", 11, COLORS.muted)
     discover.status:SetPoint("TOPLEFT", 12, -6)
     discover.status:SetPoint("TOPRIGHT", -12, -6)
@@ -393,11 +395,12 @@ local function BuildUI()
             RefreshDiscover()
         end
     end):SetPoint("TOPLEFT", 184, -264)
-    panels.discover = discover
 
     -- Likes tab (incoming likes stack here until returned or passed)
     local likes = MakePanel(content, 344, 390, { 0, 0, 0, 0 })
     likes:SetAllPoints()
+    likes:Hide()
+    panels.likes = likes
     likes.empty = MakeText(likes, L.NO_INCOMING_LIKES, 13, COLORS.muted)
     likes.empty:SetPoint("TOPLEFT", 20, -30)
     likes.empty:SetPoint("TOPRIGHT", -20, -30)
@@ -408,6 +411,8 @@ local function BuildUI()
     -- Matches tab
     local matches = MakePanel(content, 344, 390, { 0, 0, 0, 0 })
     matches:SetAllPoints()
+    matches:Hide()
+    panels.matches = matches
     matches.empty = MakeText(matches, L.NO_MATCHES, 13, COLORS.muted)
     matches.empty:SetPoint("TOPLEFT", 20, -30)
     matches.empty:SetPoint("TOPRIGHT", -20, -30)
@@ -418,6 +423,8 @@ local function BuildUI()
     -- Profile tab
     local profile = MakePanel(content, 344, 390, { 0, 0, 0, 0 })
     profile:SetAllPoints()
+    profile:Hide()
+    panels.profile = profile
     profile.toggle = MakeButton(profile, "", 320, 30, { 0.16, 0.12, 0.22, 1 }, function()
         db.settings.shareProfile = not db.settings.shareProfile
         RefreshProfile()
@@ -440,8 +447,6 @@ local function BuildUI()
         db.profile.bio = Protocol.Sanitize(profile.bio:GetText(), 100)
         print("|cffFF6B9DSoulbound:|r", L.PROFILE_SAVED)
     end):SetPoint("TOPLEFT", 12, -260)
-    panels.profile = profile
-
     mainFrame:Hide()
     SelectTab("discover")
 end
