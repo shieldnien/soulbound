@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.4.0] - 2026-12-29
+
+- El perfil local ahora **está activado por defecto** (opt-out): se comparte automáticamente solo dentro de tu zona actual, sin configuración previa.
+- Migración de bases de datos anteriores a la v3 para activar el perfil; se puede desactivar en cualquier momento desde *Mi perfil* (`/sb perfil`).
+- Textos de bienvenida y estado adaptados al nuevo comportamiento.
+
 ## [0.3.0] - 2026-12-29
 
 - **Rediseño completo hacia descubrimiento por cercanía local**: eliminados `PING`, `ACK`, `/sb buscar` y toda difusión a hermandad/grupo/raid.

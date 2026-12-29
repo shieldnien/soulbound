@@ -5,9 +5,9 @@ local Protocol = ns.Protocol
 local Matches = ns.Matches
 
 local DEFAULTS = {
-    version = 2,
+    version = 3,
     settings = {
-        shareProfile = false, -- privacy first: nothing is broadcast until opted in
+        shareProfile = true,  -- shared by default within the local zone; opt-out in /sb perfil
         beaconInterval = 180, -- seconds between local zone beacons
         debug = false,
         seenIntro = false,
@@ -52,6 +52,10 @@ local function InitDatabase()
     end
     for key, match in pairs(saved.matches or {}) do
         db.state.matches[key] = match
+    end
+    -- v0.4 migration: sharing is now on by default (local zone only).
+    if (db.version or 0) < 3 then
+        db.settings.shareProfile = true
     end
     db.version = DEFAULTS.version
     return db

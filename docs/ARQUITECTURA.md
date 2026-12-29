@@ -4,7 +4,7 @@
 
 Soulbound **no** envía `PING` masivos, **no** difunde nada a hermandad/grupo/raid y **no** escanea el chat público. El descubrimiento es estrictamente local a la zona del jugador:
 
-1. **Perfil opt-in**: nada se anuncia hasta que el jugador activa *Compartir mi perfil*.
+1. **Perfil activo por defecto (opt-out)**: se anuncia automáticamente solo dentro de la zona local; el jugador puede desactivarlo en *Mi perfil*. Bio, intereses y "busco" empiezan vacíos.
 2. **Baliza de zona** (`Comm.SendLocalHello`): un único `HELLO` silencioso por zona, dirigido a los canales locales integrados (IDs 1/2: General/Comercio de la zona actual) mediante `C_ChatInfo.SendAddonMessageLogged(..., "CHANNEL", id)`. Si el cliente no permite `CHANNEL`, prueba una sola vez por `SAY` (alcance ~10 yardas) y, si tampoco, desactiva la baliza y lo indica en `/sb estado`.
 3. **Filtro duro de zona** (`Zone.lua`): todo `HELLO`/`PROFILE` recibido se descarta si `profile.zone` no coincide exactamente con `GetZoneText()`. Al cambiar de zona se borran los perfiles de la zona anterior.
 4. **Cercanía pasiva** (`Comm.NearbyPlayers`): los nombres de las nombreplacas visibles se muestran como "Cerca: N" y dan prioridad en el mazo, sin enviar ningún paquete.

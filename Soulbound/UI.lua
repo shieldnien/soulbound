@@ -323,6 +323,7 @@ local function BuildUI()
         db.settings.shareProfile = not db.settings.shareProfile
         RefreshProfile()
         if db.settings.shareProfile then
+            print("|cffFF6B9DSoulbound:|r", L.PROFILE_ENABLED)
             ns.Comm.SendLocalHello(true)
         else
             print("|cffFF6B9DSoulbound:|r", L.PROFILE_DISABLED)
