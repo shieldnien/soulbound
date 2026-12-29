@@ -15,12 +15,15 @@ local currentCandidate = nil
 local candidateOrder = {}
 
 local COLORS = {
-    bg = { 0.12, 0.08, 0.18, 0.97 },
-    panel = { 0.20, 0.14, 0.28, 0.97 },
-    accent = { 1.00, 0.42, 0.61, 1.00 },
-    muted = { 0.80, 0.75, 0.85, 1.00 },
-    like = { 0.92, 0.28, 0.50, 1.00 },
-    pass = { 0.36, 0.32, 0.44, 1.00 },
+    bg = { 0.05, 0.04, 0.06, 0.95 },
+    panel = { 0.10, 0.09, 0.12, 0.92 },
+    inset = { 0.08, 0.07, 0.10, 0.85 },
+    accent = { 1.00, 0.82, 0.20, 1.00 }, -- WoW gold
+    rose = { 1.00, 0.42, 0.61, 1.00 },
+    muted = { 0.78, 0.74, 0.68, 1.00 },
+    like = { 0.72, 0.20, 0.36, 1.00 },
+    pass = { 0.28, 0.27, 0.30, 1.00 },
+    text = { 0.95, 0.93, 0.88, 1.00 },
 }
 
 local function Solid(parent, layer, color)
@@ -30,6 +33,12 @@ local function Solid(parent, layer, color)
     return tex
 end
 
+local function SetTextureSafe(tex, path)
+    if not tex or not path then return false end
+    local ok = pcall(function() tex:SetTexture(path) end)
+    return ok
+end
+
 local function MakePanel(parent, width, height, color)
     local f = CreateFrame("Frame", nil, parent)
     f:SetSize(width, height)
@@ -37,6 +46,25 @@ local function MakePanel(parent, width, height, color)
         Solid(f, "BACKGROUND", color)
     end
     return f
+end
+
+local function MakeInset(parent)
+    local inset = CreateFrame("Frame", nil, parent, BackdropTemplateMixin and "BackdropTemplate" or nil)
+    if inset.SetBackdrop then
+        pcall(function()
+            inset:SetBackdrop({
+                bgFile = "Interface\\ChatFrame\\ChatFrameBackground",
+                edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border",
+                tile = true, tileSize = 16, edgeSize = 14,
+                insets = { left = 3, right = 3, top = 3, bottom = 3 },
+            })
+            inset:SetBackdropColor(0.04, 0.04, 0.05, 0.85)
+            inset:SetBackdropBorderColor(0.6, 0.58, 0.52, 0.9)
+        end)
+    else
+        Solid(inset, "BACKGROUND", COLORS.inset)
+    end
+    return inset
 end
 
 -- Uses Blizzard's own font objects via CreateFontString's template argument.
@@ -58,15 +86,43 @@ local function MakeText(parent, text, size, color)
 end
 
 local function MakeButton(parent, label, width, height, color, onClick, small)
+    local b = nil
+    pcall(function() b = CreateFrame("Button", nil, parent, "UIPanelButtonTemplate") end)
+    if not b then b = CreateFrame("Button", nil, parent) end
+    b:SetSize(width, height)
+    local hasFontString = type(b.GetFontString) == "function" and b:GetFontString()
+    if hasFontString then
+        b.label = b:GetFontString()
+        if b.SetText then b:SetText(label or "") else b.label:SetText(label or "") end
+    else
+        Solid(b, "BACKGROUND", color or COLORS.pass)
+        local fs = MakeText(b, label, small and 11 or 13, { 1, 1, 1, 1 })
+        fs:SetJustifyH("CENTER")
+        fs:SetJustifyV("MIDDLE")
+        fs:SetPoint("CENTER")
+        b.label = fs
+    end
+    b:SetScript("OnClick", onClick)
+    b:SetScript("OnEnter", function() b:SetAlpha(0.92) end)
+    b:SetScript("OnLeave", function() b:SetAlpha(1) end)
+    return b
+end
+
+local function MakeFlatButton(parent, label, width, height, color, onClick, small)
     local b = CreateFrame("Button", nil, parent)
     b:SetSize(width, height)
-    Solid(b, "BACKGROUND", color or COLORS.pass)
+    b.bg = Solid(b, "BACKGROUND", color or COLORS.pass)
+    local border = b:CreateTexture(nil, "BORDER")
+    border:SetColorTexture(0.9, 0.82, 0.55, 0.18)
+    border:SetPoint("TOPLEFT")
+    border:SetPoint("TOPRIGHT")
+    if border.SetHeight then border:SetHeight(1) end
     local fs = MakeText(b, label, small and 11 or 13, { 1, 1, 1, 1 })
     fs:SetJustifyH("CENTER")
     fs:SetJustifyV("MIDDLE")
     fs:SetPoint("CENTER")
     b:SetScript("OnClick", onClick)
-    b:SetScript("OnEnter", function() b:SetAlpha(0.85) end)
+    b:SetScript("OnEnter", function() b:SetAlpha(0.92) end)
     b:SetScript("OnLeave", function() b:SetAlpha(1) end)
     b.label = fs
     return b
@@ -342,7 +398,12 @@ local function SelectTab(tab)
     activeTab = tab
     UpdateLikesBadge()
     for name, button in pairs(tabButtons) do
-        button.label:SetTextColor(unpack(name == tab and COLORS.accent or COLORS.muted))
+        local active = name == tab
+        button.label:SetTextColor(1, active and 0.82 or 0.72, active and 0.1 or 0.62, 1)
+        if button.bg then
+            if active then button.bg:SetColorTexture(0.34, 0.28, 0.16, 1)
+            else button.bg:SetColorTexture(0.18, 0.16, 0.14, 1) end
+        end
     end
     for name, panel in pairs(panels) do
         panel:SetShown(name == tab)
@@ -354,9 +415,9 @@ local function SelectTab(tab)
 end
 
 local function BuildUI()
-    mainFrame = CreateFrame("Frame", "SoulboundFrame", UIParent)
+    mainFrame = CreateFrame("Frame", "SoulboundFrame", UIParent, BackdropTemplateMixin and "BackdropTemplate" or nil)
     mainFrame:Hide() -- hidden until fully built, so a failure never leaves a blank window
-    mainFrame:SetSize(380, 480)
+    mainFrame:SetSize(420, 500)
     mainFrame:SetPoint("CENTER")
     mainFrame:SetFrameStrata("DIALOG")
     mainFrame:SetMovable(true)
@@ -364,29 +425,57 @@ local function BuildUI()
     mainFrame:RegisterForDrag("LeftButton")
     mainFrame:SetScript("OnDragStart", mainFrame.StartMoving)
     mainFrame:SetScript("OnDragStop", mainFrame.StopMovingOrSizing)
-    Solid(mainFrame, "BACKGROUND", COLORS.bg)
 
-    local title = MakeText(mainFrame, L.ADDON_TITLE, 18, COLORS.accent)
-    title:SetPoint("TOPLEFT", 18, -14)
-    MakeButton(mainFrame, "X", 24, 24, COLORS.pass, function() mainFrame:Hide() end):SetPoint("TOPRIGHT", -12, -10)
+    if mainFrame.SetBackdrop then
+        pcall(function()
+            mainFrame:SetBackdrop({
+                bgFile = "Interface\\DialogFrame\\UI-DialogBox-Background-Dark",
+                edgeFile = "Interface\\DialogFrame\\UI-DialogBox-Border",
+                tile = true, tileSize = 32, edgeSize = 32,
+                insets = { left = 11, right = 12, top = 12, bottom = 11 },
+            })
+            mainFrame:SetBackdropColor(1, 1, 1, 1)
+            mainFrame:SetBackdropBorderColor(1, 1, 1, 1)
+        end)
+    else
+        Solid(mainFrame, "BACKGROUND", COLORS.bg)
+    end
+
+    -- Header art (WoW-like title strip)
+    local header = mainFrame:CreateTexture(nil, "ARTWORK")
+    SetTextureSafe(header, "Interface\\DialogFrame\\UI-DialogBox-Header")
+    header:SetSize(320, 64)
+    header:SetPoint("TOP", 0, 12)
+
+    local title = MakeText(mainFrame, L.ADDON_TITLE, 13, { 1, 0.82, 0, 1 })
+    title:SetPoint("TOP", header, "TOP", 0, -14)
+    title:SetJustifyH("CENTER")
+
+    local close = CreateFrame("Button", nil, mainFrame, "UIPanelCloseButton")
+    if close then
+        close:SetPoint("TOPRIGHT", -4, -4)
+        close:SetScript("OnClick", function() mainFrame:Hide() end)
+    else
+        MakeButton(mainFrame, "X", 24, 24, COLORS.pass, function() mainFrame:Hide() end):SetPoint("TOPRIGHT", -12, -10)
+    end
 
     local tabs = {
-        { key = "discover", label = L.TAB_DISCOVER, x = 12, width = 78 },
-        { key = "likes", label = L.LIKES_BADGE:format(0), x = 94, width = 104 },
-        { key = "matches", label = L.TAB_MATCHES, x = 202, width = 78 },
-        { key = "profile", label = L.TAB_PROFILE, x = 284, width = 84 },
+        { key = "discover", label = L.TAB_DISCOVER, x = 18, width = 90 },
+        { key = "likes", label = L.LIKES_BADGE:format(0), x = 112, width = 110 },
+        { key = "matches", label = L.TAB_MATCHES, x = 226, width = 84 },
+        { key = "profile", label = L.TAB_PROFILE, x = 314, width = 88 },
     }
     for _, t in ipairs(tabs) do
-        local b = MakeButton(mainFrame, t.label, t.width, 26, { 0.20, 0.15, 0.25, 0.95 }, function()
+        local b = MakeFlatButton(mainFrame, t.label, t.width, 22, { 0.20, 0.18, 0.16, 1 }, function()
             SelectTab(t.key)
         end, 11)
-        b:SetPoint("TOPLEFT", t.x, -46)
+        b:SetPoint("BOTTOMLEFT", t.x, 16)
         tabButtons[t.key] = b
     end
 
-    local content = CreateFrame("Frame", nil, mainFrame)
-    content:SetSize(344, 390)
-    content:SetPoint("TOPLEFT", 18, -84)
+    local content = MakeInset(mainFrame)
+    content:SetPoint("TOPLEFT", 18, -56)
+    content:SetPoint("BOTTOMRIGHT", -18, 46)
 
     -- Discover tab
     local discover = MakePanel(content, 344, 390, { 0, 0, 0, 0 })
@@ -452,18 +541,18 @@ local function BuildUI()
     discover.bio:SetPoint("BOTTOMRIGHT", -14, 12)
     discover.card = card
 
-    MakeButton(discover, L.LIKE, 100, 30, COLORS.like, function()
+    MakeFlatButton(discover, L.LIKE, 110, 30, COLORS.like, function()
         if currentCandidate then
             ns.Comm.SendDecision(currentCandidate.name, "LIKE")
             RefreshDiscover()
         end
-    end):SetPoint("TOPLEFT", 70, -264)
-    MakeButton(discover, L.PASS, 100, 30, COLORS.pass, function()
+    end):SetPoint("TOPLEFT", 62, -268)
+    MakeFlatButton(discover, L.PASS, 110, 30, COLORS.pass, function()
         if currentCandidate then
             ns.Comm.SendDecision(currentCandidate.name, "PASS")
             RefreshDiscover()
         end
-    end):SetPoint("TOPLEFT", 184, -264)
+    end):SetPoint("TOPLEFT", 188, -268)
 
     -- Likes tab (incoming likes stack here until returned or passed)
     local likes = MakePanel(content, 344, 390, { 0, 0, 0, 0 })
@@ -494,7 +583,7 @@ local function BuildUI()
     profile:SetAllPoints()
     profile:Hide()
     panels.profile = profile
-    profile.toggle = MakeButton(profile, "", 320, 30, { 0.16, 0.12, 0.22, 1 }, function()
+    profile.toggle = MakeFlatButton(profile, "", 320, 30, { 0.16, 0.14, 0.12, 1 }, function()
         db.settings.shareProfile = not db.settings.shareProfile
         RefreshProfile()
     end)
@@ -510,7 +599,7 @@ local function BuildUI()
     profile.bio = MakeEditBox(profile, L.BIO_LABEL, 320, L.BIO_LABEL)
     profile.bio:SetPoint("TOPLEFT", 12, -184)
 
-    MakeButton(profile, L.SAVE, 120, 30, COLORS.accent, function()
+    MakeFlatButton(profile, L.SAVE, 120, 30, { 0.45, 0.16, 0.26, 1 }, function()
         db.profile.lookingFor = Protocol.Sanitize(profile.lookingFor:GetText(), 40)
         db.profile.interests = Protocol.Sanitize(profile.interests:GetText(), 40)
         db.profile.bio = Protocol.Sanitize(profile.bio:GetText(), 100)

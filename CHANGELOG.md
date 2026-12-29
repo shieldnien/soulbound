@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.9.0] - 2026-12-29
+
+- UI rediseñada con estilo WoW (opción híbrida segura): marco `DialogBox` con borde, cabecera estilo Blizzard, botón de cierre nativo, panel interior tipo inset y pestañas inferiores doradas.
+- Botones de acción y filas con estilo más integrado al cliente.
+
 ## [0.8.1] - 2026-12-29
 
 - Corregido parpadeo del modelo 3D: solo se recarga cuando cambia la tarjeta/unidad mostrada.
