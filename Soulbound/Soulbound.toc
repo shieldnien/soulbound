@@ -3,7 +3,7 @@
 ## Notes: Conecta jugadores de WoW Forever de tu misma zona local: descubre perfiles, da like y haz match.
 ## Notes-esES: Conecta jugadores de WoW Forever de tu misma zona local: descubre perfiles, da like y haz match.
 ## Author: shieldnien
-## Version: 0.9.11
+## Version: 0.9.12
 ## AllowLoadGameType: forever
 ## ExcludeLoadGameType: standard, classic
 ## X-Website: https://github.com/shieldnien/soulbound

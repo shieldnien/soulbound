@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.9.12] - 2026-12-29
+
+- Retrato cambiado de modelo 3D a 2D: usa `SetPortraitTexture` cuando la unidad es visible (target/mouseover/player en demo) y, si no, icono de clase como fallback.
+- Elimina el solapamiento de modelos 3D entre tarjeta frontal y posterior.
+- Perfil guarda `classToken` local para resolver icono de clase; fallback por nombre de clase (es/en).
+
 ## [0.9.11] - 2026-12-29
 
 - La tarjeta posterior incluye modelo 3D/placeholder y mismos datos, pero queda totalmente cubierta por la tarjeta actual hasta que se arrastra/decide.

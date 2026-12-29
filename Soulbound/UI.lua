@@ -184,26 +184,47 @@ local function BuildCandidateOrder()
     candidateOrder = list
 end
 
-local function TrySetUnitModel(model, unit)
-    if type(UnitExists) ~= "function" then return false end
+local function TrySetPortrait(texture, unit)
+    if not texture or not unit then return false end
+    if type(UnitExists) ~= "function" or type(SetPortraitTexture) ~= "function" then return false end
     local exists = false
     pcall(function() exists = UnitExists(unit) end)
     if not exists then return false end
     local ok = false
-    pcall(function() model:SetUnit(unit) ok = true end)
-    if not ok then return false end
-    if model.SetPortraitZoom then pcall(function() model:SetPortraitZoom(0.8) end) end
-    if model.SetCamDistanceScale then pcall(function() model:SetCamDistanceScale(1.0) end) end
-    if model.SetPosition then pcall(function() model:SetPosition(0, 0, -0.05) end) end
-    if model.SetRotation then pcall(function() model:SetRotation(-0.3) end) end
-    if model.SetAnimation then pcall(function() model:SetAnimation(0) end) end
-    model:Show()
-    return true
+    pcall(function()
+        texture:SetTexCoord(0, 1, 0, 1)
+        SetPortraitTexture(texture, unit)
+        ok = true
+    end)
+    if ok and texture.Show then texture:Show() end
+    return ok
+end
+
+local function SetClassIcon(texture, profile)
+    if not texture then return false end
+    local token = (ns.Profile and ns.Profile.ClassToken and ns.Profile.ClassToken(profile)) or nil
+    local coords = token and _G.CLASS_ICON_TCOORDS and _G.CLASS_ICON_TCOORDS[token]
+    if coords then
+        local ok = pcall(function()
+            texture:SetTexture("Interface\\Glues\\CharacterCreate\\UI-CharacterCreate-Classes")
+            texture:SetTexCoord(coords[1], coords[2], coords[3], coords[4])
+            texture:Show()
+        end)
+        return ok
+    end
+    -- Generic fallback
+    local ok = pcall(function()
+        texture:SetTexCoord(0, 1, 0, 1)
+        local set = SetTextureSafe(texture, "Interface\\Icons\\INV_Misc_QuestionMark")
+        if not set then texture:SetTexture(nil) end
+        texture:Show()
+    end)
+    return ok
 end
 
 local function ShowCardModel(panel, candidate)
-    local model = panel.model
-    if not model then return end
+    local texture = panel.model
+    if not texture then return end
 
     local name = candidate and candidate.name
     local isDemo = candidate and (candidate.source == "DEMO" or candidate.source == "demo")
@@ -219,19 +240,19 @@ local function ShowCardModel(panel, candidate)
         elseif sameMouseover then desiredUnit = "mouseover" end
     end
 
-    local key = (candidate and candidate.key or "") .. ":" .. (desiredUnit or "")
+    local key = (candidate and candidate.key or "") .. ":" .. (desiredUnit or "") .. ":" .. ((candidate and candidate.profile and (candidate.profile.classToken or candidate.profile.class)) or "")
     if panel.modelKey == key then
-        -- Keep the existing model; only make sure visibility matches.
-        if desiredUnit then model:Show() else model:Hide() end
+        if texture.IsShown and not texture:IsShown() then texture:Show() end
         return
     end
     panel.modelKey = key
 
-    if model.ClearModel then pcall(function() model:ClearModel() end) end
-    if desiredUnit and TrySetUnitModel(model, desiredUnit) then
+    if desiredUnit and TrySetPortrait(texture, desiredUnit) then
         return
     end
-    model:Hide()
+    -- Fallback: class icon (always available when profile has class)
+    local profile = candidate and candidate.profile
+    SetClassIcon(texture, profile)
 end
 
 local function RefreshDiscover()
@@ -540,16 +561,14 @@ local function BuildUI()
     local stack1 = MakePanel(discover, 300, 216, { 0.10, 0.09, 0.12, 1 })
     stack1:SetPoint("TOP", 0, -80)
     if stack1.SetAlpha then stack1:SetAlpha(1) end
-    local s1Model = CreateFrame("DressUpModel", nil, stack1)
-    s1Model:SetSize(104, 196)
-    s1Model:SetPoint("TOPLEFT", 8, -10)
-    if s1Model.SetRotation then s1Model:SetRotation(-0.35) end
-    if s1Model.EnableMouse then s1Model:EnableMouse(false) end
-    s1Model:Hide()
-    stack1.model = s1Model
-    local s1ModelBg = stack1:CreateTexture(nil, "ARTWORK")
+    local s1Portrait = stack1:CreateTexture(nil, "ARTWORK")
+    s1Portrait:SetSize(104, 104)
+    s1Portrait:SetPoint("TOPLEFT", 8, -10)
+    s1Portrait:Hide()
+    stack1.model = s1Portrait
+    local s1ModelBg = stack1:CreateTexture(nil, "BORDER")
     s1ModelBg:SetPoint("TOPLEFT", 8, -10)
-    s1ModelBg:SetSize(104, 196)
+    s1ModelBg:SetSize(104, 104)
     s1ModelBg:SetColorTexture(0.08, 0.06, 0.12, 0.9)
     stack1.modelBg = s1ModelBg
     local s1TextLeft = 122
@@ -580,17 +599,15 @@ local function BuildUI()
     if stack1.SetFrameLevel then stack1:SetFrameLevel(baseLevel + 2) end
     if card.SetFrameLevel then card:SetFrameLevel(baseLevel + 5) end
 
-    -- 3D model (RareScanner-like): shows a character preview when a visible unit is available.
-    local model = CreateFrame("DressUpModel", nil, card)
-    model:SetSize(104, 196)
-    model:SetPoint("TOPLEFT", 8, -10)
-    if model.SetRotation then model:SetRotation(-0.35) end
-    if model.EnableMouse then model:EnableMouse(false) end
-    model:Hide()
-    discover.model = model
-    local modelBg = card:CreateTexture(nil, "ARTWORK")
+    -- Portrait (2D): real portrait when unit visible, class icon fallback.
+    local portrait = card:CreateTexture(nil, "ARTWORK")
+    portrait:SetSize(104, 104)
+    portrait:SetPoint("TOPLEFT", 8, -10)
+    portrait:Hide()
+    discover.model = portrait
+    local modelBg = card:CreateTexture(nil, "BORDER")
     modelBg:SetPoint("TOPLEFT", 8, -10)
-    modelBg:SetSize(104, 196)
+    modelBg:SetSize(104, 104)
     modelBg:SetColorTexture(0.08, 0.06, 0.12, 0.9)
     discover.modelBg = modelBg
 
