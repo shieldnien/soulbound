@@ -4,6 +4,7 @@ package.path = root .. "/?.lua;" .. root .. "/tests/?.lua;" .. package.path
 local files = {
     "tests/protocol_test.lua",
     "tests/matches_test.lua",
+    "tests/zone_test.lua",
 }
 
 local passed, failed = 0, 0

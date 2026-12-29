@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.3.0] - 2026-12-29
+
+- **Rediseño completo hacia descubrimiento por cercanía local**: eliminados `PING`, `ACK`, `/sb buscar` y toda difusión a hermandad/grupo/raid.
+- Baliza `HELLO` opt-in dirigida solo a los canales locales integrados de la zona actual (IDs 1/2) con respaldo opcional por alcance `/say`; detección en tiempo de ejecución del código de resultado y estado visible en `/sb estado` y `/sb debug`.
+- Filtro estricto por `GetZoneText()` (`Zone.lua`): los perfiles de otras zonas se descartan y se limpian al cambiar de zona; se ignoran likes no solicitados de fuera de zona.
+- Cercanía pasiva por nombreplacas (`C_NamePlate.GetNamePlates`) para contar y priorizar gente visible sin enviar mensajes.
+- Añadido `Zone.lua` y sus pruebas unitarias.
+
 ## [0.2.0] - 2026-12-29
 
 - Descubrimiento activo: `/sb buscar` y botón *Buscar jugadores* envían `PING` a miembros conectados de hermandad/grupo/raid; quienes tienen el addon responden `PROFILE` (si comparten perfil) o `ACK` (sin datos personales).

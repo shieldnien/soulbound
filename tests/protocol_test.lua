@@ -12,7 +12,7 @@ T.assertEqual(P.NormalizeName("  Thrall "), "thrall", "trim and lowercase")
 T.assertFalsy(P.NormalizeName(""), "empty name")
 
 -- Encode / Decode roundtrip
-for _, msgType in ipairs({ "HELLO", "PROFILE", "PING", "ACK", "LIKE", "PASS", "MATCH" }) do
+for _, msgType in ipairs({ "HELLO", "PROFILE", "LIKE", "PASS", "MATCH" }) do
     local raw, err = P.Encode(msgType, "Jaina-Proudmoore", "hola|~;mundo")
     T.assertTruthy(raw, "encode " .. msgType .. ": " .. tostring(err))
     T.assertTruthy(#raw <= P.MAX_MESSAGE, "within max length")

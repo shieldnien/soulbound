@@ -1,40 +1,30 @@
-# Hoja de ruta y opciones para continuar
+# Hoja de ruta
 
-La base (v0.1.0) ya permite instalar el addon y probar el flujo completo dentro de hermandad/grupo. A partir de aquí hay varias direcciones posibles, ordenadas por coste y alcance.
+La v0.3.0 ya implementa el modelo elegido: **descubrimiento por zona local, sin spam ni búsquedas masivas**. Las siguientes decisiones dependen de lo que permita realmente la build de Forever del jugador (comprobar con `/sb estado` y `/sb debug`).
 
-## Opción A — Pulir el MVP 100% en juego (recomendada para empezar)
+## Paso 0 — Verificar la baliza en cliente real
 
-- Pruebas reales en cliente de WoW Forever 1.60.1 con 2–3 jugadores.
-- Ajustar UI (iconos de corazón/cruz, animación de tarjeta, sonido de match, minimap button).
-- Añadir filtros en Descubrir (nivel, facción, "busco...") y mostrar "quién tiene el addon" en el grupo.
-- Traducciones completas y pulido de textos.
-- **Ventaja:** sin infraestructura, sin costes, se puede publicar pronto en CurseForge/Wago.
-- **Limitación:** el descubrimiento se limita a hermandad, grupo y susurros directos.
+- Si `/sb estado` dice **Baliza local: canal local**, Forever permite `CHANNEL`: el descubrimiento por zona ya funciona tal cual.
+- Si dice **alcance /say**, solo se descubren jugadores a ~10 yardas (ideal para una capital concurrida, pero no toda Forjaz).
+- Si dice **restringida / desactivada**, el cliente bloquea los canales locales: hay que decidir el siguiente mecanismo sin romper la regla de "sin spam".
 
-## Opción B — Descubrimiento amplio dentro del juego
+## Opción A — Confirmar y pulir la experiencia local (recomendada)
 
-- Canal/comunidad dedicada opt-in (investigar `CHANNEL` en Forever, `JoinChannel` / `C_ChatInfo`, o comunidades nativas).
-- Directorio ligero mediante susurros a jugadores online de la lista de amigos/hermandad con detección de versión.
-- Mejor anti-spam y control de reputación (reportes, bloqueo global local, lista de ignorados).
-- **Ventaja:** sigue siendo 100% addon, sin servidor.
-- **Riesgo:** límites de throttling, posibles restricciones de canal en Forever y escalabilidad limitada.
+- Mejorar la tarjeta con información de zona, iconos, animación y sonido de match.
+- Ajustar la cadencia y el radio según feedback real en Forjaz y Ventormenta.
+- Añadir botón en el minimapa y filtros ("busco grupo", "roleplay", nivel).
+- Publicar `v0.4.0` en CurseForge / Wago.
 
-## Opción C — Backend opcional (web + API)
+## Opción B — Si `CHANNEL` está bloqueado: descubrimiento por contacto visual
 
-- Servicio externo (por ejemplo Cloudflare Workers + D1 o un VPS pequeño) con perfiles opt-in, swipes, matches mutuos y cola de mensajes.
-- Web complementaria para gestionar perfil, preferencias y ver matches fuera del juego.
-- El addon seguiría sin poder hacer HTTP: sincronizaría mediante códigos/colas o un companion app en el navegador.
-- **Ventaja:** descubrimiento por servidor completo, como Tinder.
-- **Limitación:** más trabajo, hosting, moderación, privacidad y cumplimiento de normas del juego; conviene validar primero la aceptación de la comunidad.
+- Usar nombreplacas visibles (`C_NamePlate.GetNamePlates()`) para construir la lista de jugadores cercanos y permitir **enviar el perfil a una persona concreta** con un clic (un solo susurro, sin balizas).
+- Mantener el filtro por zona y el opt-in. Es 100% consent-based, pero requiere que el otro jugador esté a la vista.
 
-## Opción D — Enfoque social / eventos en vez de citas
+## Opción C — Canal comunitario opt-in estrictamente local
 
-- Rebranding hacia "finding party / amigos": tarjetas con rol, horario, idioma, contenido buscado (dungeons, raids, PvP, roleplay).
-- Matches = invitación rápida a grupo o hermandad.
-- **Ventaja:** encaja mejor con la mayoría de jugadores y reduce connotaciones personales; reutiliza toda la base actual.
+- Si en futuras versiones Forever habilita los mensajes de addon en canales personalizados, crear un canal por zona (ej. `Soulbound-Forjaz`) al que solo se une quien activa el perfil, con límite de jugadores y cadencia baja.
+- Requiere verificar límites de canales y evitar colisiones entre zonas.
 
-## Siguientes pasos sugeridos
+## Opción D — Backend / web (descartado por ahora)
 
-1. Elegir dirección (A o D suelen ser el primer paso más sensato).
-2. Probar el addon en cliente real con un par de cuentas/amigos y recoger feedback.
-3. Definir el alcance del primer release público (`v0.2.0`) y publicarlo en GitHub Releases / CurseForge / Wago.
+- Un servidor central permitiría matches por ciudad sin depender del canal de addons, pero introduces hosting, moderación y sincronización externa. Solo tiene sentido si las opciones locales no son viables en Forever.

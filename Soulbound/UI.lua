@@ -92,17 +92,28 @@ local function IsBlocked(key)
     return key and db.blocked[key]
 end
 
+local function BeaconLabel(mode)
+    if mode == "channel" then return L.BEACON_CHANNEL
+    elseif mode == "say" then return L.BEACON_SAY
+    elseif mode == "restricted" then return L.BEACON_RESTRICTED
+    elseif mode == "unavailable" then return L.BEACON_OFF
+    else return L.BEACON_UNKNOWN end
+end
+
 local function BuildCandidateOrder()
     local me = Protocol.NormalizeName((type(UnitName) == "function") and UnitName("player") or "")
+    local nearby = ns.Comm.NearbyPlayers()
+    local zoneCandidates = ns.Zone.FilterByZone(db.candidates, ns.Comm.GetCurrentZone())
     local list = {}
-    for key, entry in pairs(db.candidates) do
+    for key, entry in pairs(zoneCandidates) do
         if not IsBlocked(key) and key ~= me
             and not Matches.IsMatched(db.state, entry.name)
             and not Matches.GetDecision(db.state, entry.name) then
-            list[#list + 1] = { key = key, entry = entry }
+            list[#list + 1] = { key = key, entry = entry, nearby = nearby[key] ~= nil }
         end
     end
     table.sort(list, function(a, b)
+        if a.nearby ~= b.nearby then return a.nearby end
         if a.entry.lastSeen ~= b.entry.lastSeen then
             return a.entry.lastSeen > b.entry.lastSeen
         end
@@ -115,14 +126,13 @@ local function RefreshDiscover()
     BuildCandidateOrder()
     local panel = panels.discover
 
-    local withAddon, sharing = 0, 0
-    db.discovered = db.discovered or {}
-    for key, entry in pairs(db.discovered) do
-        withAddon = withAddon + 1
-        if entry.shared or db.candidates[key] then sharing = sharing + 1 end
-    end
-    panel.status:SetText(string.format(L.DISCOVERY_STATUS,
-        withAddon, sharing, db.settings.shareProfile and L.PUBLIC or L.PRIVATE))
+    local nearby = ns.Comm.NearbyPlayers()
+    local nearbyCount = 0
+    for _ in pairs(nearby) do nearbyCount = nearbyCount + 1 end
+    local mode = ns.Comm.GetBeaconStatus()
+    local zone = ns.Comm.GetCurrentZone()
+    panel.status:SetText(string.format(L.ZONE_STATUS,
+        zone ~= "" and zone or "-", BeaconLabel(mode), nearbyCount))
 
     if #candidateOrder == 0 then
         currentCandidate = nil
@@ -287,17 +297,13 @@ local function BuildUI()
             RefreshDiscover()
         end
     end):SetPoint("TOPLEFT", 184, -296)
-    MakeButton(discover, L.SEARCH_PLAYERS, 224, 26, COLORS.accent, function()
-        ns.Comm.Discover()
-        RefreshDiscover()
-    end):SetPoint("TOPLEFT", 60, -336)
     MakeButton(discover, L.BLOCK, 80, 22, { 0.24, 0.10, 0.12, 1 }, function()
         if currentCandidate then
             db.blocked[currentCandidate.key] = true
             print("|cffFF6B9DSoulbound:|r", string.format(L.BLOCKED, currentCandidate.entry.name))
             RefreshDiscover()
         end
-    end):SetPoint("TOPLEFT", 132, -366)
+    end):SetPoint("TOPLEFT", 132, -344)
     panels.discover = discover
 
     -- Matches tab
@@ -317,7 +323,7 @@ local function BuildUI()
         db.settings.shareProfile = not db.settings.shareProfile
         RefreshProfile()
         if db.settings.shareProfile then
-            ns.Comm.BroadcastProfile(true)
+            ns.Comm.SendLocalHello(true)
         else
             print("|cffFF6B9DSoulbound:|r", L.PROFILE_DISABLED)
         end
@@ -337,7 +343,7 @@ local function BuildUI()
         db.profile.interests = Protocol.Sanitize(profile.interests:GetText(), 40)
         db.profile.bio = Protocol.Sanitize(profile.bio:GetText(), 100)
         print("|cffFF6B9DSoulbound:|r", L.PROFILE_SAVED)
-        ns.Comm.BroadcastProfile(true)
+        ns.Comm.SendLocalHello(true)
     end):SetPoint("TOPLEFT", 12, -260)
     panels.profile = profile
 

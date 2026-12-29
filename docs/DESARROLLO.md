@@ -23,7 +23,7 @@ Después de cambiar archivos mientras el juego está abierto: `/reload`. Si la v
 
 ## Escribir pruebas
 
-`Protocol.lua` y `Matches.lua` no llaman a la API de WoW: se cargan con `dofile` desde `tests/*.lua` y se validan con `tests/test_helper.lua`. Cualquier lógica nueva (filtros, puntuación de compatibilidad, anti-spam) debe añadirse ahí en vez de dentro de `UI.lua` o `Comm.lua` para mantenerla testeable.
+`Protocol.lua`, `Matches.lua` y `Zone.lua` no llaman a la API de WoW: se cargan con `dofile` desde `tests/*.lua` y se validan con `tests/test_helper.lua`. Cualquier lógica nueva (filtros, puntuación de compatibilidad, anti-spam) debe añadirse ahí en vez de dentro de `UI.lua` o `Comm.lua` para mantenerla testeable.
 
 ## APIs confirmadas para Forever 1.60.1 (Interface 16001)
 

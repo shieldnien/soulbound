@@ -1,60 +1,42 @@
 # Arquitectura
 
-## Objetivo
+## Principio: cercanía local, sin spam
 
-Mantener el addon **pequeño, sin dependencias externas y auditable**. La lógica pura (protocolo y matches) está separada de la API de WoW para poder probarla en Lua estándar sin cliente.
+Soulbound **no** envía `PING` masivos, **no** difunde nada a hermandad/grupo/raid y **no** escanea el chat público. El descubrimiento es estrictamente local a la zona del jugador:
+
+1. **Perfil opt-in**: nada se anuncia hasta que el jugador activa *Compartir mi perfil*.
+2. **Baliza de zona** (`Comm.SendLocalHello`): un único `HELLO` silencioso por zona, dirigido a los canales locales integrados (IDs 1/2: General/Comercio de la zona actual) mediante `C_ChatInfo.SendAddonMessageLogged(..., "CHANNEL", id)`. Si el cliente no permite `CHANNEL`, prueba una sola vez por `SAY` (alcance ~10 yardas) y, si tampoco, desactiva la baliza y lo indica en `/sb estado`.
+3. **Filtro duro de zona** (`Zone.lua`): todo `HELLO`/`PROFILE` recibido se descarta si `profile.zone` no coincide exactamente con `GetZoneText()`. Al cambiar de zona se borran los perfiles de la zona anterior.
+4. **Cercanía pasiva** (`Comm.NearbyPlayers`): los nombres de las nombreplacas visibles se muestran como "Cerca: N" y dan prioridad en el mazo, sin enviar ningún paquete.
+5. **Interacción uno a uno**: *Me gusta* / *Pasar* son susurros privados (`WHISPER`) a una sola persona. Un `LIKE` entrante se ignora si no viene de un perfil de la zona o de alguien a quien ya dimos like.
 
 ## Módulos
 
 | Módulo | Responsabilidad | Usa API de WoW |
 | --- | --- | --- |
-| `Locale.lua` | Diccionarios `esES` / `enUS` con `ns.L(key)` | `GetLocale` |
+| `Locale.lua` | Textos `esES` / `enUS` con `ns.L(key)` | `GetLocale` |
 | `Protocol.lua` | Formato de mensajes, sanitización, serialización de perfiles | No |
 | `Matches.lua` | Decisiones, likes entrantes, detección de match | No |
-| `Profile.lua` | Obtener hechos públicos del personaje y mezclar campos editables | `UnitName`, `UnitLevel`, `UnitClass`, `UnitRace`, `UnitFactionGroup`, `GetZoneText`, `GetGuildInfo` |
-| `Comm.lua` | Registro de prefijo, envío/recepción, throttling, opt-in y bloqueos | `C_ChatInfo`, `CHAT_MSG_ADDON`, `issecretvalue`, `Ambiguate` |
-| `UI.lua` | Ventana, pestañas (Descubrir / Matches / Perfil) | `CreateFrame`, `CreateTexture`, `CreateFontString` |
-| `Core.lua` | `SoulboundDB`, migración de estado, eventos, slash commands, heartbeat | Eventos, `SlashCmdList`, `C_Timer` |
+| `Zone.lua` | Normalización y filtro estricto por zona, cadencia de baliza | No |
+| `Profile.lua` | Lectura de datos públicos del personaje (incluida `GetZoneText`) | `Unit*`, `GetZoneText`, `GetGuildInfo` |
+| `Comm.lua` | Prefijo, baliza local, recibos, bloqueos, nombreplacas | `C_ChatInfo`, `CHAT_MSG_ADDON`, `GetChannelName`, `C_NamePlate`, `issecretvalue`, `Ambiguate` |
+| `UI.lua` | Ventana, pestañas (Descubrir / Matches / Mi perfil) | `CreateFrame`, `CreateTexture`, `CreateFontString` |
+| `Core.lua` | `SoulboundDB`, migración, eventos de zona, slash commands | Eventos, `SlashCmdList`, `C_Timer` |
 
-Cada archivo recibe `(ADDON_NAME, ns)` como argumentos del chunk, el patrón estándar de addons modernos. El estado en memoria vive en la tabla privada `ns`; la persistencia vive en la variable global `SoulboundDB` declarada en el `.toc`.
+Cada archivo recibe `(ADDON_NAME, ns)`. El estado persistente vive en `SoulboundDB`; la lógica de protocolo, matches y zona es Lua puro y se prueba fuera del juego con `lua5.1`.
 
-## Flujo de datos
+## Limitaciones reales de WoW Forever 1.60.1
 
-```text
-Jugador A                                  Jugador B
-    |  PING (WHISPER, /sb buscar)             |
-    |---------------------------------------->|
-    |     PROFILE si B comparte, o ACK private |
-    |<----------------------------------------|
-    |  db.discovered[B] = { hasAddon = true } |
-    |  db.candidates[B] si compartió perfil  |
-    |                                         |
-    |  LIKE (WHISPER)                         |
-    |---------------------------------------->|
-    |                         LIKE (WHISPER)  |
-    |<----------------------------------------|
-    |  Matches.Decide -> mutual = true        |
-    |  MATCH (WHISPER) de confirmación        |
-    |<----------------------------------------|
-    |  ambos ven el match en su lista         |
-```
-
-Además, con `shareProfile = true`, `HELLO` se difunde periódicamente a `GUILD`, `PARTY` y `RAID` / `INSTANCE_CHAT`.
-
-Tanto `Matches.Decide` (like local) como `Matches.ReceiveLike` (like remoto) pueden disparar el match; el mensaje `MATCH` evita desincronizaciones cuando un like llega antes de que el otro jugador haya pulsado el botón.
-
-## Limitaciones de la API de WoW Forever 1.60.1
-
-- **Interfaz `16001`**, API moderna (*mainline* 12.1.x). No existen los globals antiguos `SendAddonMessage`, `RegisterAddonMessagePrefix`, `IsAddOnLoaded`, `GetSpellInfo`, etc.
-- **Secretos / addon disarmament**: `CHAT_MSG_ADDON` puede entregar `text` como valor secreto durante encuentros o PvP. Se comprueba `issecretvalue(text)` antes de tocarlo; tampoco se pueden pasar secretos a `C_ChatInfo.SendAddonMessage`.
-- **Lockdown de chat**: `C_ChatInfo.InChatMessagingLockdown()` y `C_ChatInfo.AreOutgoingAddonChatMessagesRestricted()` bloquean envíos en ciertos contextos. El addon falla silenciosamente en vez de lanzar errores.
-- **Cuentas de prueba/veterano**: no pueden enviar mensajes de addon en Forever 1.60.1.
-- **Límites de mensaje**: prefijo ≤ 16 bytes (`Soulbound` = 9), payload ≤ 255 bytes sin NUL, ~10 mensajes/segundo por prefijo. Los perfiles se sanitizan y recortan antes de enviarse; el *heartbeat* es cada 300 s por defecto.
-- **Contenido escrito por jugadores**: se envía con `C_ChatInfo.SendAddonMessageLogged` (mensaje registrado y reportable). El resto de mensajes usan `C_ChatInfo.SendAddonMessage`.
-- **Sin HTTP saliente**: un addon de WoW no puede llamar a una API web externa. Cualquier funcionamiento "global" tiene que pasar por canales del juego o por una aplicación/web complementaria que el jugador abra aparte.
+- **Interfaz `16001`**, API mainline (12.1.x): no existen `SendAddonMessage`, `RegisterAddonMessagePrefix`, `IsAddOnLoaded`, `GetSpellInfo`, etc.
+- **Canales**: los addons **no pueden leer** `CHAT_MSG_CHANNEL` en Forever (General/Trade no son escaneables). El envío por `CHANNEL` estuvo bloqueado al lanzamiento (`InvalidChannel 7`, `AreOutgoingAddonChatMessagesRestricted() == true`) y se re-habilitó en actualizaciones posteriores para canales personalizados; el soporte en la build del jugador se detecta **en tiempo de ejecución** y se reporta en `/sb estado`.
+- **`/say` de addon**: en cliente mainline suele devolver `InvalidChatType (4)`; si en Forever está permitido, ofrece proximidad real de ~10 yardas como respaldo.
+- **Secretos**: `CHAT_MSG_ADDON` puede entregar `text` como valor secreto durante encuentros/PvP. Se comprueba `issecretvalue` antes de usarlo; lo mismo para `UnitName` de nombreplacas.
+- **Límites**: prefijo ≤ 16 bytes (`Soulbound`), mensaje ≤ 255 bytes sin NUL, ~10 mensajes/segundo por prefijo. La baliza se reemite como mucho cada 180 s en la misma zona (y con guardia anti-salto de 15 s al cambiar de zona).
+- **Perfiles con contenido de usuario** se envían con `SendAddonMessageLogged` (reportables). El resto con `SendAddonMessage`.
+- **Cuentas de prueba/veterano** no pueden enviar mensajes de addon.
 
 ## Seguridad de datos entrantes
 
-- Se ignora cualquier mensaje cuyo prefijo no sea `Soulbound`, o cuyo remitente sea el propio jugador o esté en `db.blocked`.
-- `Protocol.Decode` y `Protocol.DeserializeProfile` validan versión, tipos, delimitadores y longitud; nunca se usa `loadstring` ni se interpreta código recibido.
+- Solo se procesa el prefijo `Soulbound`; se ignoran mensajes propios, bloqueados, de `GUILD`/`PARTY`/`RAID`/`INSTANCE_CHAT`/`OFFICER`, y cualquier perfil cuya zona no coincida con la actual.
+- `Protocol.Decode` y `Protocol.DeserializeProfile` validan versión, tipos, delimitadores y longitud; nunca se usa `loadstring`.
 - Los nombres se normalizan (`Ambiguate` + quitar `-Realm` + minúsculas) antes de usarlos como claves.

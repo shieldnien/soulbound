@@ -2,16 +2,28 @@ local ADDON_NAME, ns = ...
 
 local Protocol = ns.Protocol
 local Matches = ns.Matches
+local Zone = ns.Zone
 
 local Comm = {}
 
 local PREFIX = Protocol.PREFIX
+local GROUP_CHANNELS = {
+    GUILD = true, OFFICER = true, PARTY = true, RAID = true,
+    INSTANCE_CHAT = true, BATTLEGROUND = true,
+}
+
 local db
 local callbacks = {}
-local lastBroadcast = 0
-local lastReply = {}
-local lastPing = {}
 local frame
+local lastReply = {}
+local lastBeacon = 0
+local lastZoneChange = 0
+local currentZone = ""
+
+local beacon = {
+    mode = "unknown",   -- "channel" | "say" | "unavailable" | "restricted" | "unknown"
+    detail = "",
+}
 
 local function Debug(...)
     if db and db.settings and db.settings.debug then
@@ -31,8 +43,13 @@ local function IsRestricted()
     return false
 end
 
+local function IsSecret(value)
+    return type(issecretvalue) == "function" and issecretvalue(value)
+end
+
 local function NormalizeSender(sender)
     local name = sender or ""
+    if IsSecret(name) then return nil end
     if type(Ambiguate) == "function" then
         name = Ambiguate(name, "none")
     end
@@ -66,44 +83,146 @@ local function SendPayload(messageType, payload, chatType, target, plain)
     return ok, result
 end
 
--- Sends a player-authored profile as logged plain text (reportable).
+-- Built-in zone channels are always IDs 1 (General) and 2 (Trade in cities).
+-- Using numeric IDs avoids locale-dependent channel names; the zone filter on
+-- incoming profiles guarantees that only people in the same area are shown.
+local function GetLocalChannelIds()
+    if type(GetChannelName) ~= "function" then return {} end
+    local ids = {}
+    for i = 1, 3 do
+        local id, name, _, isCommunity = GetChannelName(i)
+        if id == i and type(name) == "string" and name ~= "" and not isCommunity then
+            ids[#ids + 1] = i
+        end
+    end
+    return ids
+end
+
+-- Sends one silent, opt-in presence beacon scoped to the current zone.
+-- Never touches GUILD, PARTY, RAID or custom channels, and never sends PINGs.
+function Comm.SendLocalHello(force)
+    if not db.settings.shareProfile then return false, "not opted in" end
+    if IsRestricted() then
+        beacon.mode = "restricted"
+        beacon.detail = "C_ChatInfo restringe los mensajes de addon en este reino/contexto"
+        return false, beacon.detail
+    end
+
+    local now = time()
+    local interval = db.settings.beaconInterval or 180
+    if not force and Zone.ShouldBeacon(currentZone, currentZone, now, lastBeacon, interval) == false then
+        return false, "throttled"
+    end
+
+    local payload = Protocol.SerializeProfile(ns.Profile.Build(db))
+
+    -- Preferred: built-in local channels (General / Trade of the current zone).
+    local ids = GetLocalChannelIds()
+    if #ids > 0 then
+        local sent, lastResult
+        for _, id in ipairs(ids) do
+            local ok, result = SendPayload("HELLO", payload, "CHANNEL", id, true)
+            lastResult = result
+            if ok then sent = true end
+        end
+        if sent then
+            lastBeacon = now
+            beacon.mode = "channel"
+            beacon.detail = "canal local de zona (IDs " .. table.concat(ids, ",") .. ")"
+            return true
+        end
+        beacon.detail = "CHANNEL devolvió " .. tostring(lastResult)
+        Debug("local channel unavailable:", beacon.detail)
+    else
+        beacon.detail = "sin canales locales activos"
+    end
+
+    -- Fallback: /say-range addon message (proximity ~10 yards) if the client allows it.
+    local ok, result = SendPayload("HELLO", payload, "SAY", nil, true)
+    if ok then
+        lastBeacon = now
+        beacon.mode = "say"
+        beacon.detail = "alcance /say (~10 yardas)"
+        return true
+    end
+
+    beacon.mode = "unavailable"
+    beacon.detail = (beacon.detail ~= "" and (beacon.detail .. "; ") or "")
+        .. "SAY devolvió " .. tostring(result)
+    return false, beacon.detail
+end
+
+function Comm.GetBeaconStatus()
+    return beacon.mode, beacon.detail
+end
+
+function Comm.GetCurrentZone()
+    return currentZone
+end
+
+-- Passive list of players whose nameplates are currently visible nearby.
+-- Sends nothing; used only to show who is around and prioritise in-zone cards.
+function Comm.NearbyPlayers()
+    local names = {}
+    if type(C_NamePlate) ~= "table" or type(C_NamePlate.GetNamePlates) ~= "function" then
+        return names
+    end
+    local ok, plates = pcall(C_NamePlate.GetNamePlates)
+    if not ok or type(plates) ~= "table" then return names end
+    for _, plate in ipairs(plates) do
+        local token = plate and plate.namePlateUnitToken
+        if token and type(UnitIsPlayer) == "function" then
+            local isPlayer = UnitIsPlayer(token)
+            if isPlayer and not IsSecret(isPlayer) then
+                local name = UnitName(token)
+                if name and not IsSecret(name) and not IsSelf(name) then
+                    local key = NormalizeSender(name)
+                    if key then names[key] = name end
+                end
+            end
+        end
+    end
+    return names
+end
+
+-- Called when the player enters another zone: forget out-of-zone profiles and
+-- announce once in the new local area (never on guild/party channels).
+function Comm.OnZoneChanged(zoneText)
+    local newZone = zoneText or ((type(GetZoneText) == "function") and GetZoneText() or "")
+    local changed = not Zone.Matches(currentZone, newZone)
+    currentZone = newZone
+    if changed then
+        lastReply = {}
+        local now = time()
+        if (now - lastZoneChange) >= 15 then
+            lastZoneChange = now
+            lastBeacon = 0
+        end
+        for key, entry in pairs(db.candidates or {}) do
+            local profileZone = (entry.profile and entry.profile.zone) or entry.zone
+            if not Zone.Matches(profileZone, newZone) then
+                db.candidates[key] = nil
+            end
+        end
+        if callbacks.OnCandidatesChanged then callbacks.OnCandidatesChanged() end
+    end
+    if db.settings.shareProfile then
+        Comm.SendLocalHello(false)
+    end
+end
+
 local function SendProfile(chatType, target)
     if not db.settings.shareProfile then return false, "not opted in" end
     local payload = Protocol.SerializeProfile(ns.Profile.Build(db))
     return SendPayload("PROFILE", payload, chatType, target, true)
 end
 
-function Comm.BroadcastProfile(force)
-    if not db.settings.shareProfile then return false, "not opted in" end
-    local now = time()
-    local interval = db.settings.broadcastInterval or 300
-    if not force and (now - lastBroadcast) < interval then return false, "throttled" end
-
-    local payload = Protocol.SerializeProfile(ns.Profile.Build(db))
-    local channels = {}
-
-    if type(IsInGuild) == "function" and IsInGuild() then
-        channels[#channels + 1] = "GUILD"
-    end
-    if type(IsInRaid) == "function" and IsInRaid() then
-        channels[#channels + 1] = "INSTANCE_CHAT"
-    elseif type(IsInGroup) == "function" and IsInGroup() then
-        channels[#channels + 1] = "PARTY"
-    end
-
-    if #channels == 0 then return false, "no channel" end
-    local sent = false
-    for _, channel in ipairs(channels) do
-        if SendPayload("HELLO", payload, channel, nil, true) then sent = true end
-    end
-    if sent then lastBroadcast = now end
-    return sent
-end
-
 function Comm.SendDecision(target, decision)
     local key = Protocol.NormalizeName(target)
     if not key then return false, "invalid target" end
     if IsSelf(key) then return false, "self" end
+
+    -- Private, one-to-one whisper only; no group/guild broadcast.
     local ok = SendPayload(decision, "", "WHISPER", target, false)
     if not ok then return false, "send failed" end
 
@@ -117,11 +236,14 @@ end
 
 local function OnAddonMessage(prefix, text, channel, sender)
     if prefix ~= PREFIX then return end
-    if type(issecretvalue) == "function" and issecretvalue(text) then return end
+    if IsSecret(text) then return end
     if IsSelf(sender) then return end
 
     local key = NormalizeSender(sender)
     if not key or db.blocked[key] then return end
+
+    -- Never process group or guild addon traffic: discovery is strictly local.
+    if GROUP_CHANNELS[channel] then return end
 
     local msg, err = Protocol.Decode(text)
     if not msg then
@@ -130,18 +252,15 @@ local function OnAddonMessage(prefix, text, channel, sender)
     end
 
     local now = time()
-    db.discovered = db.discovered or {}
-    db.discovered[key] = {
-        name = msg.sender,
-        lastSeen = now,
-        hasAddon = true,
-        shared = false,
-    }
-
     if msg.type == "HELLO" or msg.type == "PROFILE" then
         local profile, perr = Protocol.DeserializeProfile(msg.payload)
         if not profile then
             Debug("bad profile from", sender, perr)
+            return
+        end
+        -- Hard locality rule: only people reporting the same local zone.
+        if not Zone.Matches(profile.zone, currentZone) then
+            Debug("ignored out-of-zone profile from", sender, profile.zone)
             return
         end
         profile.name = profile.name ~= "" and profile.name or msg.sender
@@ -151,32 +270,20 @@ local function OnAddonMessage(prefix, text, channel, sender)
             lastSeen = now,
             source = channel,
         }
-        db.discovered[key].shared = true
         if callbacks.OnCandidatesChanged then callbacks.OnCandidatesChanged() end
 
-        -- Answer HELLO with our own profile so both sides get a card.
         if msg.type == "HELLO" and db.settings.shareProfile
             and (now - (lastReply[key] or 0)) >= 60 then
             lastReply[key] = now
             SendProfile("WHISPER", sender)
         end
 
-    elseif msg.type == "PING" then
-        -- Reply without leaking any personal data unless the player opted in.
-        if db.settings.shareProfile and (now - (lastReply[key] or 0)) >= 60 then
-            lastReply[key] = now
-            SendProfile("WHISPER", sender)
-        elseif (now - (lastReply[key] or 0)) >= 60 then
-            lastReply[key] = now
-            SendPayload("ACK", "private", "WHISPER", sender, false)
-        end
-        if callbacks.OnCandidatesChanged then callbacks.OnCandidatesChanged() end
-
-    elseif msg.type == "ACK" then
-        db.discovered[key].shared = (msg.payload == "public")
-        if callbacks.OnCandidatesChanged then callbacks.OnCandidatesChanged() end
-
     elseif msg.type == "LIKE" then
+        -- Only accept likes from in-zone candidates or people we already liked.
+        if not db.candidates[key] and Matches.GetDecision(db.state, msg.sender) ~= "LIKE" then
+            Debug("ignored unsolicited LIKE from", sender)
+            return
+        end
         local result = Matches.ReceiveLike(db.state, msg.sender, now)
         if result and result.mutual then
             SendPayload("MATCH", "", "WHISPER", sender, false)
@@ -186,6 +293,9 @@ local function OnAddonMessage(prefix, text, channel, sender)
         end
 
     elseif msg.type == "MATCH" then
+        if not db.candidates[key] and Matches.GetDecision(db.state, msg.sender) ~= "LIKE" then
+            return
+        end
         local match = Matches.RecordMatch(db.state, msg.sender, now)
         if match and callbacks.OnMatch then callbacks.OnMatch(match.name) end
 
@@ -194,80 +304,11 @@ local function OnAddonMessage(prefix, text, channel, sender)
     end
 end
 
-local function CollectGroupNames(names)
-    if type(GetNumGroupMembers) ~= "function" then return end
-    local count = GetNumGroupMembers() or 0
-    if type(IsInRaid) == "function" and IsInRaid() then
-        for i = 1, count do
-            if type(GetRaidRosterInfo) == "function" then
-                local name, _, _, _, _, _, _, online = GetRaidRosterInfo(i)
-                if name and online then names[name] = true end
-            end
-        end
-    else
-        for i = 1, count - 1 do
-            local name = (type(UnitName) == "function") and UnitName("party" .. i) or nil
-            if name then names[name] = true end
-        end
-    end
-end
-
-local function CollectGuildNames(names)
-    if type(GetNumGuildMembers) ~= "function" or type(GetGuildRosterInfo) ~= "function" then return end
-    if type(C_GuildInfo) == "table" and type(C_GuildInfo.GuildRoster) == "function" then
-        C_GuildInfo.GuildRoster()
-    end
-    local count = GetNumGuildMembers() or 0
-    for i = 1, math.min(count, 200) do
-        local name, _, _, _, _, _, _, online = GetGuildRosterInfo(i)
-        if name and online then names[name] = true end
-    end
-end
-
--- Actively asks guild/party/raid members whether they run Soulbound.
--- Respects privacy: opted-out players answer ACK (no profile data), never PROFILE.
-function Comm.Discover()
-    local names = {}
-    CollectGroupNames(names)
-    CollectGuildNames(names)
-
-    local now = time()
-    local queue = {}
-    for name in pairs(names) do
-        local key = Protocol.NormalizeName(name)
-        if key and not IsSelf(key) and not (db.blocked and db.blocked[key])
-            and (now - (lastPing[key] or 0)) >= 600 then
-            lastPing[key] = now
-            queue[#queue + 1] = name
-            if #queue >= 40 then break end
-        end
-    end
-
-    if db.settings.shareProfile then
-        Comm.BroadcastProfile(true)
-    end
-    if #queue == 0 then return 0 end
-
-    local function Flush(index)
-        for i = index, math.min(index + 3, #queue) do
-            SendPayload("PING", "", "WHISPER", queue[i], false)
-        end
-        local nextIndex = index + 4
-        if nextIndex <= #queue and type(C_Timer) == "table" and type(C_Timer.NewTimer) == "function" then
-            C_Timer.NewTimer(0.4, function() Flush(nextIndex) end)
-        elseif nextIndex <= #queue then
-            for i = nextIndex, #queue do
-                SendPayload("PING", "", "WHISPER", queue[i], false)
-            end
-        end
-    end
-    Flush(1)
-    return #queue
-end
-
 function Comm.Init(database, hooks)
     db = database
     callbacks = hooks or {}
+    currentZone = (type(GetZoneText) == "function") and (GetZoneText() or "") or ""
+
     if type(C_ChatInfo) == "table" and type(C_ChatInfo.RegisterAddonMessagePrefix) == "function" then
         C_ChatInfo.RegisterAddonMessagePrefix(PREFIX)
     end

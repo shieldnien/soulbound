@@ -1,7 +1,7 @@
 # Protocolo de comunicación
 
 Prefijo registrado: `Soulbound` (9 bytes ≤ 16).
-Longitud máxima de cada mensaje: **255 bytes** (`C_ChatInfo.SendAddonMessage*`). Versión actual: `1`.
+Longitud máxima: **255 bytes** (`C_ChatInfo.SendAddonMessage*`). Versión: `1`.
 
 ## Formato
 
@@ -9,45 +9,40 @@ Longitud máxima de cada mensaje: **255 bytes** (`C_ChatInfo.SendAddonMessage*`)
 <version>|<type>|<sender>|<payload>
 ```
 
-- `version`: entero, actualmente `1`. Los mensajes de otras versiones se descartan.
-- `type`: uno de `HELLO`, `PROFILE`, `PING`, `ACK`, `LIKE`, `PASS`, `MATCH`.
-- `sender`: nombre del remitente (`UnitName("player")`), sin `|`, `~`, `;` ni caracteres de control.
-- `payload`: depende del tipo; vacío para `LIKE`, `PASS` y `MATCH`.
+- `version`: entero `1`; otras versiones se descartan.
+- `type`: `HELLO`, `PROFILE`, `LIKE`, `PASS`, `MATCH`.
+- `sender`: `UnitName("player")` sanitizado.
+- `payload`: vacío salvo en `HELLO`/`PROFILE`, que llevan un perfil serializado.
 
-Los caracteres `|`, `~`, `;`, NUL y el resto de caracteres de control se reemplazan por espacios antes de enviar o al recibir. Los espacios repetidos se colapsan.
+Delimitadores (`|`, `~`, `;`), NUL y caracteres de control se convierten en espacios antes de enviar y al recibir.
 
 ## Tipos de mensaje
 
-| Tipo | Canal habitual | Payload | Significado |
+| Tipo | Canal | Payload | Condición |
 | --- | --- | --- | --- |
-| `HELLO` | `GUILD`, `PARTY`, `RAID` / `INSTANCE_CHAT` | Perfil serializado | "Estoy aquí y comparto este perfil" |
-| `PROFILE` | `WHISPER` (respuesta a `HELLO` o `PING`) | Perfil serializado | Entrega directa del perfil (solo si hay opt-in) |
-| `PING` | `WHISPER` | vacío | ¿Tienes Soulbound instalado? |
-| `ACK` | `WHISPER` (respuesta a `PING`) | `private` | Confirma presencia sin revelar datos personales |
-| `LIKE` | `WHISPER` | vacío | Me ha gustado este jugador |
-| `PASS` | `WHISPER` | vacío | He pasado de este jugador |
+| `HELLO` | `CHANNEL` (General/Comercio de la zona) o `SAY` si hay soporte | Perfil serializado | Solo con opt-in y baliza de zona activa |
+| `PROFILE` | `WHISPER` (respuesta a `HELLO`) | Perfil serializado | Solo con opt-in, máx. 1 respuesta por remitente cada 60 s |
+| `LIKE` | `WHISPER` | vacío | Hacia un perfil de la zona o tras like propio |
+| `PASS` | `WHISPER` | vacío | Hacia un perfil de la zona |
 | `MATCH` | `WHISPER` | vacío | Confirmación de match mutuo |
 
-`HELLO` y `PROFILE` se envían con `SendAddonMessageLogged` (texto de usuario, reportable). El resto con `SendAddonMessage`.
-
-`ACK` con payload `public` se acepta al recibir por compatibilidad, pero el emisor actual nunca envía el perfil sin opt-in: responde `PROFILE` si compartió perfil o `ACK private` en caso contrario.
+`HELLO` y `PROFILE` van por `SendAddonMessageLogged` (texto de usuario, reportable); el resto por `SendAddonMessage`. **Nunca** se usan `GUILD`, `PARTY`, `RAID`, `INSTANCE_CHAT`, `OFFICER` ni canales personalizados.
 
 ## Serialización de perfil
 
-Diez campos unidos por `~`, en este orden:
+Diez campos separados por `~`:
 
 ```text
 name~level~class~race~faction~zone~guild~lookingFor~interests~bio
 ```
 
-- Campos de texto: máximo 40 caracteres (`bio`: 100).
-- Si el mensaje completo supera el límite, se recorta `bio` primero.
-- `level` se parsea como número al recibir (por defecto `1`).
-- `name` del sobre (`sender`) prevalece como identificador; el campo `name` del perfil es solo informativo.
+`zone` es obligatoria para el filtro local: se obtiene de `GetZoneText()` y debe coincidir exactamente (normalizando mayúsculas/espacios) con la zona del receptor para que el perfil se muestre.
 
-## Reglas de frecuencia
+Límites de campo: 40 caracteres (`bio`: 100). Si el mensaje supera 200 bytes de payload, se recorta `bio` primero para no pasar los 255 bytes del mensaje completo.
 
-- `HELLO` solo si `settings.shareProfile == true`, como mínimo cada `settings.broadcastInterval` segundos (300 por defecto), y solo si hay un canal disponible.
-- Respuesta `PROFILE`/`ACK` a un `HELLO` o `PING`: como máximo una cada 60 segundos por remitente.
-- `PING` por descubrimiento activo: como máximo uno cada 600 segundos por destino, en tandas de 4 con 0,4 s entre tandas y un máximo de 40 destinos por invocación.
-- No se reenvían ni propagan mensajes de terceros: todo es point-to-point o al canal del grupo/hermandad del propio jugador.
+## Frecuencia y anti-spam
+
+- **Baliza de zona**: cada `beaconInterval` (180 s por defecto) mientras el jugador esté en la misma zona y tenga opt-in; al cambiar de zona se permite una baliza inmediata con guardia mínima de 15 s entre cambios.
+- **Respuesta `PROFILE`**: ≤ 1 cada 60 s por remitente.
+- **Perfiles caducan al salir de la zona**: `Comm.OnZoneChanged` elimina del mazo todo perfil de otra zona.
+- **Sin escaneo de chat**: el addon no lee General, Trade ni ningún canal público.

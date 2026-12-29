@@ -5,10 +5,10 @@ local Protocol = ns.Protocol
 local Matches = ns.Matches
 
 local DEFAULTS = {
-    version = 1,
+    version = 2,
     settings = {
         shareProfile = false, -- privacy first: nothing is broadcast until opted in
-        broadcastInterval = 300,
+        beaconInterval = 180, -- seconds between local zone beacons
         debug = false,
         seenIntro = false,
     },
@@ -18,7 +18,6 @@ local DEFAULTS = {
         lookingFor = "",
     },
     candidates = {},
-    discovered = {},
     state = nil,
     blocked = {},
 }
@@ -33,7 +32,6 @@ local function InitDatabase()
     db.settings = db.settings or {}
     db.profile = db.profile or {}
     db.candidates = db.candidates or {}
-    db.discovered = db.discovered or {}
     db.blocked = db.blocked or {}
 
     for key, value in pairs(DEFAULTS.settings) do
@@ -75,6 +73,14 @@ local callbacks = {
     end,
 }
 
+local function BeaconLabel(mode)
+    if mode == "channel" then return L.BEACON_CHANNEL
+    elseif mode == "say" then return L.BEACON_SAY
+    elseif mode == "restricted" then return L.BEACON_RESTRICTED
+    elseif mode == "unavailable" then return L.BEACON_OFF
+    else return L.BEACON_UNKNOWN end
+end
+
 local function HandleCommand(input)
     local args = {}
     for word in tostring(input or ""):gmatch("%S+") do
@@ -85,21 +91,19 @@ local function HandleCommand(input)
 
     if cmd == "" or cmd == "abrir" then
         ns.UI.Toggle()
-    elseif cmd == "buscar" or cmd == "search" then
-        local sent = ns.Comm.Discover()
-        if sent > 0 then
-            Print(L.SEARCH_STARTED)
-        else
-            Print(L.SEARCH_NONE)
-        end
     elseif cmd == "estado" or cmd == "status" then
+        local mode, detail = ns.Comm.GetBeaconStatus()
+        local zone = ns.Comm.GetCurrentZone()
+        local inZone = ns.Zone.FilterByZone(db.candidates, zone)
         local known = 0
-        for _ in pairs(db.candidates) do known = known + 1 end
-        local discovered = 0
-        for _ in pairs(db.discovered) do discovered = discovered + 1 end
+        for _ in pairs(inZone) do known = known + 1 end
+        local nearby = 0
+        for _ in pairs(ns.Comm.NearbyPlayers()) do nearby = nearby + 1 end
         Print(string.format(L.STATUS,
+            zone ~= "" and zone or L.STATUS_UNKNOWN,
             db.settings.shareProfile and L.PUBLIC or L.PRIVATE,
-            known, discovered, #Matches.GetMatches(db.state)))
+            BeaconLabel(mode), detail ~= "" and detail or "-",
+            known, nearby, #Matches.GetMatches(db.state)))
     elseif cmd == "perfil" or cmd == "profile" then
         ns.UI.ShowProfile()
     elseif cmd == "matches" then
@@ -126,6 +130,10 @@ local function HandleCommand(input)
     elseif cmd == "debug" then
         db.settings.debug = not db.settings.debug
         Print("debug:", tostring(db.settings.debug))
+        if db.settings.debug then
+            local mode, detail = ns.Comm.GetBeaconStatus()
+            Print("beacon:", mode, detail)
+        end
     elseif cmd == "ayuda" or cmd == "help" then
         Print(L.HELP)
     else
@@ -140,8 +148,6 @@ SlashCmdList["SOULBOUND"] = HandleCommand
 local eventFrame = CreateFrame("Frame", "SoulboundCoreFrame")
 eventFrame:RegisterEvent("PLAYER_LOGIN")
 eventFrame:RegisterEvent("PLAYER_ENTERING_WORLD")
-eventFrame:RegisterEvent("GROUP_ROSTER_UPDATE")
-eventFrame:RegisterEvent("GUILD_ROSTER_UPDATE")
 eventFrame:RegisterEvent("ZONE_CHANGED_NEW_AREA")
 eventFrame:SetScript("OnEvent", function(_, event, ...)
     if event == "PLAYER_LOGIN" then
@@ -150,21 +156,23 @@ eventFrame:SetScript("OnEvent", function(_, event, ...)
         ns.UI.Init(db)
 
         if type(C_Timer) == "table" and type(C_Timer.NewTicker) == "function" then
-            C_Timer.NewTicker(db.settings.broadcastInterval or 300, function()
-                ns.Comm.BroadcastProfile(false)
+            C_Timer.NewTicker(db.settings.beaconInterval or 180, function()
+                if db.settings.shareProfile then
+                    ns.Comm.SendLocalHello(false)
+                end
             end)
         end
 
-        -- First run: make the addon visible and explain the opt-in flow.
         if not db.settings.seenIntro then
             db.settings.seenIntro = true
             Print(L.INTRO)
             ns.UI.Toggle("discover")
         end
-    elseif event == "PLAYER_ENTERING_WORLD" then
-        if db then ns.Comm.BroadcastProfile(false) end
-    elseif event == "GROUP_ROSTER_UPDATE" or event == "GUILD_ROSTER_UPDATE"
-        or event == "ZONE_CHANGED_NEW_AREA" then
-        if db then ns.Comm.BroadcastProfile(false) end
+
+    elseif event == "PLAYER_ENTERING_WORLD" or event == "ZONE_CHANGED_NEW_AREA" then
+        if db then
+            local zoneText = (type(GetZoneText) == "function") and GetZoneText() or ""
+            ns.Comm.OnZoneChanged(zoneText)
+        end
     end
 end)
