@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.9.11] - 2026-12-29
+
+- La tarjeta posterior incluye modelo 3D/placeholder y mismos datos, pero queda totalmente cubierta por la tarjeta actual hasta que se arrastra/decide.
+- Tarjeta frontal opaca para que no se transparenten datos de la carta de atrás.
+
 ## [0.9.10] - 2026-12-29
 
 - Swipe: umbral de activación alineado con el indicador (60px) para que al soltar sí ejecute Like/Pasar.

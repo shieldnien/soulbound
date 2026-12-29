@@ -263,6 +263,7 @@ local function RefreshDiscover()
         if hasNext and s1 and s1.title then
             local nextC = candidateOrder[2]
             local np = nextC.profile
+            ShowCardModel(s1, nextC)
             if np then
                 s1.title:SetText(string.format("%s  ·  %s %s", np.name or nextC.name, L.LEVEL, tostring(np.level or "?")))
                 local details = { np.race, np.class, np.faction }
@@ -283,6 +284,8 @@ local function RefreshDiscover()
                 s1.bio:SetText("")
             end
         elseif s1 and s1.title then
+            if s1.model then s1.model:Hide() end
+            s1.modelKey = nil
             s1.title:SetText("")
             s1.details:SetText("")
             s1.looking:SetText("")
@@ -528,15 +531,22 @@ local function BuildUI()
     discover.empty:SetJustifyH("CENTER")
     discover.empty:SetJustifyV("MIDDLE")
 
-    -- Tinder-like stack: cards behind hint at more discoveries.
+    -- Next-candidate card behind: fully occluded by the front card until swipe/decision.
     discover.stack = {}
-    local stack2 = MakePanel(discover, 292, 216, COLORS.panel)
-    stack2:SetPoint("TOP", 0, -72)
-    if stack2.SetAlpha then stack2:SetAlpha(0.45) end
+    local stack2 = MakePanel(discover, 300, 216, { 0.10, 0.09, 0.12, 1 })
+    stack2:SetPoint("TOP", 0, -80)
+    if stack2.SetAlpha then stack2:SetAlpha(1) end
 
-    local stack1 = MakePanel(discover, 296, 216, COLORS.panel)
-    stack1:SetPoint("TOP", 0, -76)
-    if stack1.SetAlpha then stack1:SetAlpha(0.85) end
+    local stack1 = MakePanel(discover, 300, 216, { 0.10, 0.09, 0.12, 1 })
+    stack1:SetPoint("TOP", 0, -80)
+    if stack1.SetAlpha then stack1:SetAlpha(1) end
+    local s1Model = CreateFrame("DressUpModel", nil, stack1)
+    s1Model:SetSize(104, 196)
+    s1Model:SetPoint("TOPLEFT", 8, -10)
+    if s1Model.SetRotation then s1Model:SetRotation(-0.35) end
+    if s1Model.EnableMouse then s1Model:EnableMouse(false) end
+    s1Model:Hide()
+    stack1.model = s1Model
     local s1ModelBg = stack1:CreateTexture(nil, "ARTWORK")
     s1ModelBg:SetPoint("TOPLEFT", 8, -10)
     s1ModelBg:SetSize(104, 196)
@@ -562,7 +572,7 @@ local function BuildUI()
     discover.stack[1] = stack1
     discover.stack[2] = stack2
 
-    local card = MakePanel(discover, 300, 216, COLORS.panel)
+    local card = MakePanel(discover, 300, 216, { 0.10, 0.09, 0.12, 1 })
     card:SetPoint("TOP", 0, -80)
 
     local baseLevel = (discover.GetFrameLevel and discover:GetFrameLevel()) or 0
