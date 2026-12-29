@@ -315,8 +315,8 @@ local function RefreshLikes()
     local y = -12
     for i, like in ipairs(likes) do
         if i > 12 then break end
-        local row = MakePanel(panel, 340, 48, { 0.18, 0.13, 0.23, 0.95 })
-        row:SetPoint("TOPLEFT", 20, y)
+        local row = MakePanel(panel, 292, 48, { 0.18, 0.13, 0.23, 0.95 })
+        row:SetPoint("TOPLEFT", 14, y)
         local name = MakeText(row, like.name, 14, { 1, 1, 1, 1 })
         name:SetPoint("TOPLEFT", 10, -6)
         MakeButton(row, L.LIKE_BACK, 96, 22, COLORS.like, function()
@@ -358,8 +358,8 @@ local function RefreshMatches()
     local y = -12
     for i, match in ipairs(matches) do
         if i > 16 then break end
-        local row = MakePanel(panel, 340, 34, { 0.18, 0.13, 0.23, 0.95 })
-        row:SetPoint("TOPLEFT", 20, y)
+        local row = MakePanel(panel, 292, 34, { 0.18, 0.13, 0.23, 0.95 })
+        row:SetPoint("TOPLEFT", 14, y)
         local name = MakeText(row, match.name, 13, { 1, 1, 1, 1 })
         name:SetPoint("LEFT", 10, 0)
         name:SetJustifyV("MIDDLE")
@@ -411,7 +411,7 @@ end
 local function BuildUI()
     mainFrame = CreateFrame("Frame", "SoulboundFrame", UIParent, BackdropTemplateMixin and "BackdropTemplate" or nil)
     mainFrame:Hide() -- hidden until fully built, so a failure never leaves a blank window
-    mainFrame:SetSize(420, 500)
+    mainFrame:SetSize(360, 500)
     mainFrame:SetPoint("CENTER")
     mainFrame:SetFrameStrata("DIALOG")
     mainFrame:SetMovable(true)
@@ -438,7 +438,7 @@ local function BuildUI()
     -- Header art (WoW-like title strip)
     local header = mainFrame:CreateTexture(nil, "ARTWORK")
     SetTextureSafe(header, "Interface\\DialogFrame\\UI-DialogBox-Header")
-    header:SetSize(320, 64)
+    header:SetSize(280, 64)
     header:SetPoint("TOP", 0, 12)
 
     local title = MakeText(mainFrame, L.ADDON_TITLE, 13, { 1, 0.82, 0, 1 })
@@ -454,10 +454,10 @@ local function BuildUI()
     end
 
     local tabs = {
-        { key = "discover", label = L.TAB_DISCOVER, x = 18, width = 90 },
-        { key = "likes", label = L.LIKES_BADGE:format(0), x = 112, width = 110 },
-        { key = "matches", label = L.TAB_MATCHES, x = 226, width = 84 },
-        { key = "profile", label = L.TAB_PROFILE, x = 314, width = 88 },
+        { key = "discover", label = L.TAB_DISCOVER, x = 14, width = 78 },
+        { key = "likes", label = L.LIKES_BADGE:format(0), x = 96, width = 96 },
+        { key = "matches", label = L.TAB_MATCHES, x = 196, width = 72 },
+        { key = "profile", label = L.TAB_PROFILE, x = 272, width = 74 },
     }
     for _, t in ipairs(tabs) do
         local b = MakeFlatButton(mainFrame, t.label, t.width, 22, { 0.20, 0.18, 0.16, 1 }, function()
@@ -468,11 +468,11 @@ local function BuildUI()
     end
 
     local content = MakeInset(mainFrame)
-    content:SetPoint("TOPLEFT", 18, -56)
-    content:SetPoint("BOTTOMRIGHT", -18, 46)
+    content:SetPoint("TOPLEFT", 14, -56)
+    content:SetPoint("BOTTOMRIGHT", -14, 46)
 
     -- Discover tab
-    local discover = MakePanel(content, 344, 390, { 0, 0, 0, 0 })
+    local discover = MakePanel(content, 304, 390, { 0, 0, 0, 0 })
     discover:SetAllPoints()
     discover:Hide()
     panels.discover = discover
@@ -488,30 +488,30 @@ local function BuildUI()
 
     -- Tinder-like stack: cards behind hint at more discoveries.
     discover.stack = {}
-    local stack2 = MakePanel(discover, 304, 216, { 0.16, 0.11, 0.22, 0.9 })
+    local stack2 = MakePanel(discover, 272, 216, { 0.16, 0.11, 0.22, 0.9 })
     stack2:SetPoint("TOP", 0, -72)
-    local stack1 = MakePanel(discover, 312, 216, { 0.18, 0.13, 0.24, 0.95 })
+    local stack1 = MakePanel(discover, 286, 216, { 0.18, 0.13, 0.24, 0.95 })
     stack1:SetPoint("TOP", 0, -76)
     discover.stack[1] = stack1
     discover.stack[2] = stack2
 
-    local card = MakePanel(discover, 320, 216, COLORS.panel)
+    local card = MakePanel(discover, 300, 216, COLORS.panel)
     card:SetPoint("TOP", 0, -80)
 
     -- 3D model (RareScanner-like): shows a character preview when a visible unit is available.
     local model = CreateFrame("DressUpModel", nil, card)
-    model:SetSize(118, 196)
+    model:SetSize(104, 196)
     model:SetPoint("TOPLEFT", 8, -10)
     if model.SetRotation then model:SetRotation(-0.35) end
     model:Hide()
     discover.model = model
     local modelBg = card:CreateTexture(nil, "ARTWORK")
     modelBg:SetPoint("TOPLEFT", 8, -10)
-    modelBg:SetSize(118, 196)
+    modelBg:SetSize(104, 196)
     modelBg:SetColorTexture(0.08, 0.06, 0.12, 0.9)
     discover.modelBg = modelBg
 
-    local textLeft = 136
+    local textLeft = 122
     discover.title = MakeText(card, "", 16, COLORS.accent)
     discover.title:SetPoint("TOPLEFT", textLeft, -14)
     discover.title:SetPoint("TOPRIGHT", -14, -14)
@@ -547,7 +547,7 @@ local function BuildUI()
     end):SetPoint("TOP", 66, -314)
 
     -- Likes tab (incoming likes stack here until returned or passed)
-    local likes = MakePanel(content, 344, 390, { 0, 0, 0, 0 })
+    local likes = MakePanel(content, 304, 390, { 0, 0, 0, 0 })
     likes:SetAllPoints()
     likes:Hide()
     panels.likes = likes
@@ -559,7 +559,7 @@ local function BuildUI()
     panels.likes = likes
 
     -- Matches tab
-    local matches = MakePanel(content, 344, 390, { 0, 0, 0, 0 })
+    local matches = MakePanel(content, 304, 390, { 0, 0, 0, 0 })
     matches:SetAllPoints()
     matches:Hide()
     panels.matches = matches
@@ -571,11 +571,11 @@ local function BuildUI()
     panels.matches = matches
 
     -- Profile tab
-    local profile = MakePanel(content, 344, 390, { 0, 0, 0, 0 })
+    local profile = MakePanel(content, 304, 390, { 0, 0, 0, 0 })
     profile:SetAllPoints()
     profile:Hide()
     panels.profile = profile
-    profile.toggle = MakeFlatButton(profile, "", 320, 30, { 0.16, 0.14, 0.12, 1 }, function()
+    profile.toggle = MakeFlatButton(profile, "", 300, 30, { 0.16, 0.14, 0.12, 1 }, function()
         db.settings.shareProfile = not db.settings.shareProfile
         RefreshProfile()
     end)
@@ -584,11 +584,11 @@ local function BuildUI()
     profile.toggle.label:SetPoint("RIGHT", -12, 0)
     profile.toggle:SetPoint("TOPLEFT", 12, -12)
 
-    profile.lookingFor = MakeEditBox(profile, L.LOOKING_FOR_LABEL, 320, L.LOOKING_FOR_LABEL)
+    profile.lookingFor = MakeEditBox(profile, L.LOOKING_FOR_LABEL, 300, L.LOOKING_FOR_LABEL)
     profile.lookingFor:SetPoint("TOPLEFT", 12, -56)
-    profile.interests = MakeEditBox(profile, L.INTERESTS_LABEL, 320, L.INTERESTS_LABEL)
+    profile.interests = MakeEditBox(profile, L.INTERESTS_LABEL, 300, L.INTERESTS_LABEL)
     profile.interests:SetPoint("TOPLEFT", 12, -120)
-    profile.bio = MakeEditBox(profile, L.BIO_LABEL, 320, L.BIO_LABEL)
+    profile.bio = MakeEditBox(profile, L.BIO_LABEL, 300, L.BIO_LABEL)
     profile.bio:SetPoint("TOPLEFT", 12, -184)
 
     MakeFlatButton(profile, L.SAVE, 120, 30, { 0.45, 0.16, 0.26, 1 }, function()
