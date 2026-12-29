@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.6.3] - 2026-12-29
+
+- **Corrección de render de textos en Forever 1.60.1**: los textos ahora se crean con la plantilla de fuente de Blizzard (`GameFontNormal`/`GameFontNormalLarge`/`GameFontNormalSmall`) pasada a `CreateFontString`, sin llamar a `SetFont`/`GetFont`/`SetFontObject`. Esto evita textos invisibles o errores por fuentes secretas.
+- Nuevo comando **`/sb prueba`**: muestra diagnósticos de la UI y una barra rosa de prueba visual para confirmar que el cliente renderiza texturas y fuentes.
+- Nuevo comando **`/sb demo`** (solo local, sin enviar mensajes): inyecta un perfil cercano ficticio y un like recibido para probar el flujo completo (Cerca → Me gustas → devolver like → match + susurro) sin involucrar a nadie.
+- Prueba de humo ampliada para cubrir `/sb prueba` y el modo demo.
+
 ## [0.6.2] - 2026-12-29
 
 - **Corrección de la causa raíz de la interfaz vacía**: `Locale.lua` exponía `ns.L` como función, pero `UI.lua` y `Core.lua` accedían a los textos como tabla (`L.ADDON_TITLE`, `L.STATUS`...), por lo que **todos los textos eran `nil`** y la ventana quedaba como un rectángulo sin contenido. Ahora `ns.L` es una tabla con fallback a `esES`.

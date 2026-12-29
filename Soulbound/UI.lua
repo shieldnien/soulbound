@@ -15,16 +15,16 @@ local currentCandidate = nil
 local candidateOrder = {}
 
 local COLORS = {
-    bg = { 0.07, 0.05, 0.10, 0.94 },
-    panel = { 0.13, 0.09, 0.17, 0.95 },
+    bg = { 0.12, 0.08, 0.18, 0.97 },
+    panel = { 0.20, 0.14, 0.28, 0.97 },
     accent = { 1.00, 0.42, 0.61, 1.00 },
-    muted = { 0.68, 0.62, 0.72, 1.00 },
+    muted = { 0.80, 0.75, 0.85, 1.00 },
     like = { 0.92, 0.28, 0.50, 1.00 },
-    pass = { 0.30, 0.28, 0.36, 1.00 },
+    pass = { 0.36, 0.32, 0.44, 1.00 },
 }
 
 local function Solid(parent, layer, color)
-    local tex = parent:CreateTexture(nil, layer)
+    local tex = parent:CreateTexture(nil, layer or "BACKGROUND")
     tex:SetColorTexture(color[1], color[2], color[3], color[4])
     tex:SetAllPoints()
     return tex
@@ -33,44 +33,21 @@ end
 local function MakePanel(parent, width, height, color)
     local f = CreateFrame("Frame", nil, parent)
     f:SetSize(width, height)
-    Solid(f, "BACKGROUND", color or COLORS.panel)
+    if color and color[4] and color[4] > 0 then
+        Solid(f, "BACKGROUND", color)
+    end
     return f
 end
 
--- Own font objects built from a plain string path: avoids GameFontNormal / GetFont(),
--- which can carry secret font aspects in Forever 1.60.1 and make FontStrings blank.
-local fontObjects = {}
-local function GetFontObject(size)
-    local key = tostring(size)
-    if fontObjects[key] then return fontObjects[key] end
-    local path = (type(STANDARD_TEXT_FONT) == "string" and STANDARD_TEXT_FONT ~= "")
-        and STANDARD_TEXT_FONT or nil
-    local name = "SoulboundFont_" .. key:gsub("%.", "_")
-    local font = path and _G[name]
-    if not font and path then
-        local ok, created = pcall(CreateFont, name)
-        if ok and created then
-            local applied = pcall(function() created:SetFont(path, size) end)
-            if applied then
-                font = created
-            end
-        end
-    end
-    fontObjects[key] = font
-    return font
-end
-
+-- Uses Blizzard's own font objects via CreateFontString's template argument.
+-- No SetFont / SetFontObject / GetFont calls: those can fail silently on Forever.
 local function MakeText(parent, text, size, color)
-    local fs = parent:CreateFontString(nil, "ARTWORK")
-    if size then
-        local font = GetFontObject(size)
-        if font then
-            pcall(function() fs:SetFontObject(font) end)
-        else
-            -- Fallback to the client's default font; never use GetFont() here.
-            pcall(function() fs:SetFont(STANDARD_TEXT_FONT, size) end)
-        end
+    local template = "GameFontNormal"
+    if type(size) == "number" then
+        if size >= 16 then template = "GameFontNormalLarge"
+        elseif size <= 12 then template = "GameFontNormalSmall" end
     end
+    local fs = parent:CreateFontString(nil, "ARTWORK", template)
     fs:SetText(text or "")
     fs:SetJustifyH("LEFT")
     fs:SetJustifyV("TOP")
@@ -78,11 +55,11 @@ local function MakeText(parent, text, size, color)
     return fs
 end
 
-local function MakeButton(parent, label, width, height, color, onClick, fontSize)
+local function MakeButton(parent, label, width, height, color, onClick, small)
     local b = CreateFrame("Button", nil, parent)
     b:SetSize(width, height)
     Solid(b, "BACKGROUND", color or COLORS.pass)
-    local fs = MakeText(b, label, fontSize or 13, { 1, 1, 1, 1 })
+    local fs = MakeText(b, label, small and 11 or 13, { 1, 1, 1, 1 })
     fs:SetJustifyH("CENTER")
     fs:SetJustifyV("MIDDLE")
     fs:SetPoint("CENTER")
@@ -501,6 +478,53 @@ end
 
 function UI.ShowProfile()
     UI.Toggle("profile")
+end
+
+-- Diagnostic shown by /sb prueba: verifies basic widget rendering without other players.
+function UI.SelfTest()
+    local lines = {}
+    local function Add(key, value)
+        lines[#lines + 1] = key .. ": " .. tostring(value)
+    end
+    Add("mainFrame", mainFrame and "creado" or "nil")
+    if mainFrame then
+        Add("visible", mainFrame:IsShown())
+        local w, h = mainFrame:GetSize()
+        Add("tamaño", tostring(w) .. "x" .. tostring(h))
+        Add("alpha", mainFrame:GetAlpha())
+        Add("escala", mainFrame:GetScale())
+        Add("regiones", mainFrame:GetNumRegions())
+        Add("hijos", mainFrame:GetNumChildren())
+    end
+    Add("pestañas", (tabButtons.discover and tabButtons.likes and tabButtons.matches and tabButtons.profile) and "sí" or "no")
+    Add("L.ADDON_TITLE", tostring(L.ADDON_TITLE))
+    Add("GameFontNormal", type(GameFontNormal))
+    Add("STANDARD_TEXT_FONT", type(STANDARD_TEXT_FONT))
+    Add("CreateFontString", type((mainFrame or UIParent or {}).CreateFontString))
+
+    local test = _G.SoulboundTestFrame
+    if not test then
+        local ok, err = pcall(function()
+            test = CreateFrame("Frame", "SoulboundTestFrame", UIParent)
+            test:SetFrameStrata("FULLSCREEN_DIALOG")
+            test:SetSize(360, 90)
+            test:SetPoint("CENTER", 0, 140)
+            local bg = test:CreateTexture(nil, "BACKGROUND")
+            bg:SetColorTexture(1, 0.2, 0.45, 1)
+            bg:SetAllPoints()
+            local label = test:CreateFontString(nil, "ARTWORK", "GameFontNormalLarge")
+            label:SetPoint("CENTER")
+            label:SetText("SOULBOUND: PRUEBA VISUAL")
+            test.label = label
+        end)
+        if not ok then Add("error prueba visual", err) end
+    end
+    if test then
+        test:Show()
+        local sample = (test.label and test.label.GetText) and test.label:GetText() or ""
+        Add("prueba visual", "mostrada (barra rosa); texto=" .. tostring(sample))
+    end
+    return lines
 end
 
 if ns then ns.UI = UI end

@@ -105,6 +105,40 @@ local function HandleCommand(input)
         ns.UI.ShowProfile()
     elseif cmd == "likes" or cmd == "me-gustas" then
         ns.UI.ShowLikes()
+    elseif cmd == "prueba" or cmd == "test" then
+        local version = "?"
+        if type(C_AddOns) == "table" and type(C_AddOns.GetAddOnMetadata) == "function" then
+            version = tostring(C_AddOns.GetAddOnMetadata("Soulbound", "Version") or "?")
+        end
+        Print("Soulbound versión:", version, "· DB:", tostring(db.version))
+        for _, line in ipairs(ns.UI.SelfTest()) do
+            Print(line)
+        end
+        Print("Si NO ves una barra rosa con texto arriba al centro, la UI de Forever no está renderizando fuentes/texturas de esta forma: copia estas líneas y envíamelas.")
+        Print("Si SÍ ves la barra rosa: cierra ese test con /reload y dime si la ventana de /sb sigue vacía.")
+    elseif cmd == "demo" then
+        ns.Comm.SetDemoMode(true)
+        local name = "Prueba"
+        local key = Protocol.NormalizeName(name)
+        local zone = ns.Comm.GetCurrentZone()
+        db.state.decisions[key] = nil
+        db.state.matches[key] = nil
+        db.state.incomingLikes[key] = nil
+        ns.Comm.AddDemoNearby(name)
+        db.candidates[key] = {
+            name = name,
+            profile = {
+                name = name, level = 42, class = "Paladín", race = "Humano",
+                faction = "Alianza", zone = zone ~= "" and zone or "Forjaz",
+                guild = "Gremio de prueba", lookingFor = "Amigos, dungeons",
+                interests = "Roleplay, explorar",
+                bio = "Perfil de demostración local. No se envía nada a nadie.",
+            },
+            lastSeen = time(), source = "DEMO",
+        }
+        Matches.ReceiveLike(db.state, name, time())
+        Print("Modo demo activo: sin envíos reales. Mira 'Cerca' y 'Me gustas (1)', devuelve el like para ver el match y el susurro.")
+        ns.UI.Toggle("discover")
     elseif cmd == "matches" then
         ns.UI.ShowMatches()
     elseif cmd == "like" or cmd == "me-gusta" then

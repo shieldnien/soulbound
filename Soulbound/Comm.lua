@@ -14,7 +14,8 @@ local callbacks = {}
 local frame
 local lastReply = {}
 local currentZone = ""
-local nearby = {} -- normalizedName -> { name, lastSeen }
+local nearby = {} -- normalizedName -> { name, lastSeen, demo? }
+local demoMode = false -- solo testing: never sends real addon messages
 
 local function Debug(...)
     if db and db.settings and db.settings.debug then
@@ -52,7 +53,15 @@ local function IsSelf(name)
     return NormalizeSender(name) == Protocol.NormalizeName(player)
 end
 
+function Comm.SetDemoMode(enabled)
+    demoMode = enabled and true or false
+end
+
 local function SendPayload(messageType, payload, target, plain)
+    if demoMode then
+        Debug("[demo] sin envío real:", messageType, tostring(target))
+        return true, 0
+    end
     if IsRestricted() then return false, "lockdown" end
     if type(C_ChatInfo) ~= "table" then return false, "missing C_ChatInfo" end
 
@@ -114,10 +123,18 @@ function Comm.ScanNearby()
         end
     end
     for key, entry in pairs(nearby) do
-        if (now - entry.lastSeen) > NEARBY_TTL then
+        if not entry.demo and (now - entry.lastSeen) > NEARBY_TTL then
             nearby[key] = nil
         end
     end
+    if callbacks.OnNearbyChanged then callbacks.OnNearbyChanged() end
+end
+
+-- Injects a fake nearby player for /sb demo (no addon messages are sent).
+function Comm.AddDemoNearby(name)
+    local key = Protocol.NormalizeName(name)
+    if not key then return end
+    nearby[key] = { name = name, lastSeen = time(), demo = true }
     if callbacks.OnNearbyChanged then callbacks.OnNearbyChanged() end
 end
 

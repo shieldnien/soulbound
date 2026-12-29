@@ -9,6 +9,7 @@ GetZoneText = function() return "Forjaz" end
 UnitName = function(u) return u == "player" and "Nien" or nil end
 UnitExists = function() return false end
 UnitIsPlayer = function() return false end
+time = os.time
 
 local regions = {}
 local frames = {}
@@ -19,12 +20,18 @@ local function newRegion()
         SetJustifyH = function() end,
         SetJustifyV = function() end,
         SetPoint = function() end,
-        SetSize = function() end,
+        SetSize = function(self, w, h) self._w, self._h = w, h end,
+        GetSize = function(self) return self._w or 0, self._h or 0 end,
         SetShown = function(self, s) self.shown = s end,
         Show = function(self) self.shown = true end,
         Hide = function(self) self.shown = false end,
         IsShown = function(self) return self.shown end,
-        SetAlpha = function() end,
+        SetAlpha = function(self, a) self._alpha = a end,
+        GetAlpha = function(self) return self._alpha or 1 end,
+        SetScale = function(self, s) self._scale = s end,
+        GetScale = function(self) return self._scale or 1 end,
+        GetNumRegions = function() return 2 end,
+        GetNumChildren = function() return 5 end,
         SetFontObject = function() end,
         SetFont = function() end,
         GetFont = function() return nil end,
@@ -111,4 +118,23 @@ ns.UI.ShowMatches()
 ns.UI.ShowProfile()
 ns.UI.Refresh()
 ns.UI.Toggle()
+
+-- /sb prueba and /sb demo must not error
+local testLines = ns.UI.SelfTest()
+assert(type(testLines) == "table" and #testLines > 0, "self test returns lines")
+ns.Comm.SetDemoMode(true)
+ns.Comm.AddDemoNearby("Prueba")
+local key = ns.Protocol.NormalizeName("Prueba")
+SoulboundDB.state.decisions[key] = nil
+SoulboundDB.state.incomingLikes[key] = nil
+SoulboundDB.candidates[key] = {
+    name = "Prueba",
+    profile = { name = "Prueba", level = 42, class = "Paladín", race = "Humano", faction = "Alianza", zone = "Forjaz", guild = "", lookingFor = "", interests = "", bio = "" },
+    lastSeen = os.time(), source = "DEMO",
+}
+ns.Matches.ReceiveLike(SoulboundDB.state, "Prueba", os.time())
+ns.UI.Toggle("discover")
+ns.UI.ShowLikes()
+ns.UI.ShowMatches()
+
 print("PASS tests/smoke_test.lua")
