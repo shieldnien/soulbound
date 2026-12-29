@@ -7,11 +7,14 @@ function Profile.Snapshot()
     local name = (type(UnitName) == "function") and UnitName("player") or "Unknown"
     local level = (type(UnitLevel) == "function") and UnitLevel("player") or 1
     local class = ""
+    local classFile = ""
     local race = ""
     local faction = ""
 
     if type(UnitClass) == "function" then
-        class = select(1, UnitClass("player")) or ""
+        local localized, file = UnitClass("player")
+        class = localized or ""
+        classFile = file or ""
     end
     if type(UnitRace) == "function" then
         race = select(1, UnitRace("player")) or ""
@@ -24,6 +27,7 @@ function Profile.Snapshot()
         name = name or "Unknown",
         level = level or 1,
         class = class,
+        classFile = classFile,
         race = race,
         faction = faction,
         zone = (type(GetZoneText) == "function") and (GetZoneText() or "") or "",

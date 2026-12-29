@@ -23,6 +23,9 @@ local PROFILE_FIELDS = {
     "zone", "guild", "lookingFor", "interests", "bio",
 }
 
+-- Optional 11th field appended for backward compatibility.
+local PROFILE_EXTRA_FIELDS = { "classFile" }
+
 -- Replaces control characters and protocol delimiters with spaces.
 function Protocol.Sanitize(value, maxLen)
     if value == nil then return "" end
@@ -93,6 +96,9 @@ function Protocol.SerializeProfile(profile)
         local maxLen = (key == "bio") and 100 or (key == "interests" or key == "lookingFor") and 40 or 40
         values[i] = Protocol.Sanitize(profile[key], maxLen)
     end
+    for i, key in ipairs(PROFILE_EXTRA_FIELDS) do
+        values[#PROFILE_FIELDS + i] = Protocol.Sanitize(profile[key], 24)
+    end
     local payload = table.concat(values, "~")
     if #payload > 200 then
         -- Shrink bio first, then interests, to fit within the addon message limit.
@@ -106,17 +112,24 @@ function Protocol.DeserializeProfile(payload)
     if type(payload) ~= "string" then return nil, "invalid payload" end
     local parts = {}
     local start = 1
-    for i = 1, #PROFILE_FIELDS - 1 do
+    while true do
         local sep = payload:find("~", start, true)
-        if not sep then return nil, "malformed profile" end
-        parts[i] = payload:sub(start, sep - 1)
+        if not sep then
+            parts[#parts + 1] = payload:sub(start)
+            break
+        end
+        parts[#parts + 1] = payload:sub(start, sep - 1)
         start = sep + 1
     end
-    parts[#PROFILE_FIELDS] = payload:sub(start)
+
+    if #parts < #PROFILE_FIELDS then return nil, "malformed profile" end
 
     local profile = {}
     for i, key in ipairs(PROFILE_FIELDS) do
         profile[key] = Protocol.Sanitize(parts[i])
+    end
+    for i, key in ipairs(PROFILE_EXTRA_FIELDS) do
+        profile[key] = Protocol.Sanitize(parts[#PROFILE_FIELDS + i])
     end
     profile.level = tonumber(profile.level) or 1
     if profile.name == "" then return nil, "missing name" end
