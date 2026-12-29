@@ -85,17 +85,24 @@ local function MakeText(parent, text, size, color)
     return fs
 end
 
-local function MakeButton(parent, label, width, height, color, onClick, small)
+local function MakeButton(parent, label, width, height, _color, onClick, small)
     local b = nil
     pcall(function() b = CreateFrame("Button", nil, parent, "UIPanelButtonTemplate") end)
     if not b then b = CreateFrame("Button", nil, parent) end
     b:SetSize(width, height)
-    local hasFontString = type(b.GetFontString) == "function" and b:GetFontString()
-    if hasFontString then
-        b.label = b:GetFontString()
-        if b.SetText then b:SetText(label or "") else b.label:SetText(label or "") end
+    local fontString = type(b.GetFontString) == "function" and b:GetFontString() or nil
+    if fontString then
+        b.label = fontString
+        if b.SetText then
+            b:SetText(label or "")
+        else
+            b.label:SetText(label or "")
+        end
+        if small and b.label.SetFontObject then
+            pcall(function() b.label:SetFontObject(GameFontNormalSmall) end)
+        end
     else
-        Solid(b, "BACKGROUND", color or COLORS.pass)
+        Solid(b, "BACKGROUND", COLORS.pass)
         local fs = MakeText(b, label, small and 11 or 13, { 1, 1, 1, 1 })
         fs:SetJustifyH("CENTER")
         fs:SetJustifyV("MIDDLE")
@@ -103,29 +110,12 @@ local function MakeButton(parent, label, width, height, color, onClick, small)
         b.label = fs
     end
     b:SetScript("OnClick", onClick)
-    b:SetScript("OnEnter", function() b:SetAlpha(0.92) end)
-    b:SetScript("OnLeave", function() b:SetAlpha(1) end)
     return b
 end
 
+-- Alias: keep old name but use WoW-style buttons everywhere.
 local function MakeFlatButton(parent, label, width, height, color, onClick, small)
-    local b = CreateFrame("Button", nil, parent)
-    b:SetSize(width, height)
-    b.bg = Solid(b, "BACKGROUND", color or COLORS.pass)
-    local border = b:CreateTexture(nil, "BORDER")
-    border:SetColorTexture(0.9, 0.82, 0.55, 0.18)
-    border:SetPoint("TOPLEFT")
-    border:SetPoint("TOPRIGHT")
-    if border.SetHeight then border:SetHeight(1) end
-    local fs = MakeText(b, label, small and 11 or 13, { 1, 1, 1, 1 })
-    fs:SetJustifyH("CENTER")
-    fs:SetJustifyV("MIDDLE")
-    fs:SetPoint("CENTER")
-    b:SetScript("OnClick", onClick)
-    b:SetScript("OnEnter", function() b:SetAlpha(0.92) end)
-    b:SetScript("OnLeave", function() b:SetAlpha(1) end)
-    b.label = fs
-    return b
+    return MakeButton(parent, label, width, height, color, onClick, small)
 end
 
 local function MakeEditBox(parent, label, width, hint)
@@ -396,11 +386,18 @@ local function SelectTab(tab)
     UpdateLikesBadge()
     for name, button in pairs(tabButtons) do
         local active = name == tab
-        button.label:SetTextColor(1, active and 0.82 or 0.72, active and 0.1 or 0.62, 1)
-        if button.bg then
+        if button.label and button.label.SetTextColor then
+            button.label:SetTextColor(1, active and 0.82 or 0.75, active and 0.1 or 0.75, 1)
+        end
+        if button.bg and button.bg.SetColorTexture then
             if active then button.bg:SetColorTexture(0.34, 0.28, 0.16, 1)
             else button.bg:SetColorTexture(0.18, 0.16, 0.14, 1) end
         end
+        if button.SetEnabled then
+            -- Keep clickable but give a subtle selected feel.
+            pcall(function() button:SetEnabled(true) end)
+        end
+        button:SetAlpha(active and 1 or 0.85)
     end
     for name, panel in pairs(panels) do
         panel:SetShown(name == tab)

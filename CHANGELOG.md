@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.9.5] - 2026-12-29
+
+- Todos los botones de la UI usan estilo WoW (`UIPanelButtonTemplate`) con fallback seguro.
+
 ## [0.9.3] - 2026-12-29
 
 - Eliminado el contador de tarjetas (`1/N`) y los contadores de cerca/tarjetas en la cabecera.
