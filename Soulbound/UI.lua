@@ -494,14 +494,14 @@ local function BuildUI()
     -- Tinder-like stack: cards behind hint at more discoveries.
     discover.stack = {}
     local stack2 = MakePanel(discover, 304, 216, { 0.16, 0.11, 0.22, 0.9 })
-    stack2:SetPoint("TOPLEFT", 20, -26)
+    stack2:SetPoint("TOP", 0, -26)
     local stack1 = MakePanel(discover, 312, 216, { 0.18, 0.13, 0.24, 0.95 })
-    stack1:SetPoint("TOPLEFT", 16, -30)
+    stack1:SetPoint("TOP", 0, -30)
     discover.stack[1] = stack1
     discover.stack[2] = stack2
 
     local card = MakePanel(discover, 320, 216, COLORS.panel)
-    card:SetPoint("TOPLEFT", 12, -34)
+    card:SetPoint("TOP", 0, -34)
 
     -- 3D model (RareScanner-like): shows a character preview when a visible unit is available.
     local model = CreateFrame("DressUpModel", nil, card)
@@ -541,18 +541,18 @@ local function BuildUI()
     discover.bio:SetPoint("BOTTOMRIGHT", -14, 12)
     discover.card = card
 
-    MakeFlatButton(discover, L.LIKE, 110, 30, COLORS.like, function()
+    MakeFlatButton(discover, L.LIKE, 120, 30, COLORS.like, function()
         if currentCandidate then
             ns.Comm.SendDecision(currentCandidate.name, "LIKE")
             RefreshDiscover()
         end
-    end):SetPoint("TOPLEFT", 62, -268)
-    MakeFlatButton(discover, L.PASS, 110, 30, COLORS.pass, function()
+    end):SetPoint("TOP", -66, -270)
+    MakeFlatButton(discover, L.PASS, 120, 30, COLORS.pass, function()
         if currentCandidate then
             ns.Comm.SendDecision(currentCandidate.name, "PASS")
             RefreshDiscover()
         end
-    end):SetPoint("TOPLEFT", 188, -268)
+    end):SetPoint("TOP", 66, -270)
 
     -- Likes tab (incoming likes stack here until returned or passed)
     local likes = MakePanel(content, 344, 390, { 0, 0, 0, 0 })
@@ -609,12 +609,60 @@ local function BuildUI()
     SelectTab("discover")
 end
 
+local function CreateMinimapButton()
+    if _G.SoulboundMinimapButton or type(Minimap) ~= "table" then return end
+    local b = CreateFrame("Button", "SoulboundMinimapButton", Minimap)
+    b:SetSize(32, 32)
+    b:SetFrameStrata("MEDIUM")
+    b:SetFrameLevel((Minimap:GetFrameLevel() or 0) + 10)
+    b:SetPoint("TOPLEFT", Minimap, "TOPLEFT", -10, 6)
+    b:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+
+    local bg = b:CreateTexture(nil, "BACKGROUND")
+    bg:SetSize(22, 22)
+    bg:SetPoint("CENTER", 0, 0)
+    SetTextureSafe(bg, "Interface\\Minimap\\UI-Minimap-Background")
+
+    local icon = b:CreateTexture(nil, "ARTWORK")
+    icon:SetSize(18, 18)
+    icon:SetPoint("CENTER", 0, 1)
+    if not SetTextureSafe(icon, "Interface\\Icons\\INV_ValentinesCandy") then
+        icon:SetColorTexture(1, 0.42, 0.61, 1)
+    end
+    b.icon = icon
+
+    local border = b:CreateTexture(nil, "OVERLAY")
+    border:SetSize(54, 54)
+    border:SetPoint("TOPLEFT", 0, 0)
+    SetTextureSafe(border, "Interface\\Minimap\\MiniMap-TrackingBorder")
+
+    local hl = b:CreateTexture(nil, "HIGHLIGHT")
+    hl:SetSize(24, 24)
+    hl:SetPoint("CENTER", 0, 0)
+    SetTextureSafe(hl, "Interface\\Minimap\\UI-Minimap-ZoomButton-Highlight")
+
+    b:SetScript("OnClick", function()
+        UI.Toggle()
+    end)
+    b:SetScript("OnEnter", function(self)
+        if not GameTooltip then return end
+        GameTooltip:SetOwner(self, "ANCHOR_LEFT")
+        GameTooltip:AddLine(L.ADDON_TITLE, 1, 0.82, 0)
+        GameTooltip:AddLine("Click: abrir/cerrar", 1, 1, 1)
+        GameTooltip:Show()
+    end)
+    b:SetScript("OnLeave", function()
+        if GameTooltip then GameTooltip:Hide() end
+    end)
+end
+
 function UI.Init(database)
     db = database
     if _G.SoulboundTestFrame and type(_G.SoulboundTestFrame.Hide) == "function" then
         _G.SoulboundTestFrame:Hide()
     end
     BuildUI()
+    CreateMinimapButton()
 end
 
 function UI.Toggle(tab)

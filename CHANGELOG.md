@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.9.1] - 2026-12-29
+
+- Botón en el minimapa para abrir/cerrar Soulbound.
+- Tarjeta y acciones de Descubrir centradas en el panel.
+
 ## [0.9.0] - 2026-12-29
 
 - UI rediseñada con estilo WoW (opción híbrida segura): marco `DialogBox` con borde, cabecera estilo Blizzard, botón de cierre nativo, panel interior tipo inset y pestañas inferiores doradas.
