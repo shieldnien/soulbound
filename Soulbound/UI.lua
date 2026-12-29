@@ -84,7 +84,9 @@ local function MakeEditBox(parent, label, width, hint)
     box:SetMaxLetters(100)
     box:SetTextInsets(6, 6, 4, 4)
     Solid(box, "BACKGROUND", { 0.05, 0.04, 0.08, 0.95 })
-    if hint then box:SetHintText(hint) end
+    if hint and type(box.SetHintText) == "function" then
+        box:SetHintText(hint)
+    end
     box:SetScript("OnEscapePressed", function() box:ClearFocus() end)
     box:SetScript("OnEnterPressed", function() box:ClearFocus() end)
     return box
@@ -391,21 +393,6 @@ local function BuildUI()
             RefreshDiscover()
         end
     end):SetPoint("TOPLEFT", 184, -264)
-    MakeButton(discover, L.SEND_PROFILE, 224, 26, COLORS.accent, function()
-        if currentCandidate then
-            local ok = ns.Comm.SendProfile(currentCandidate.name)
-            if ok then
-                print("|cffFF6B9DSoulbound:|r", string.format(L.PROFILE_SENT, currentCandidate.name))
-            end
-        end
-    end):SetPoint("TOPLEFT", 60, -304)
-    MakeButton(discover, L.BLOCK, 80, 22, { 0.24, 0.10, 0.12, 1 }, function()
-        if currentCandidate then
-            db.blocked[currentCandidate.key] = true
-            print("|cffFF6B9DSoulbound:|r", string.format(L.BLOCKED, currentCandidate.name))
-            RefreshDiscover()
-        end
-    end):SetPoint("TOPLEFT", 132, -336)
     panels.discover = discover
 
     -- Likes tab (incoming likes stack here until returned or passed)
@@ -461,6 +448,9 @@ end
 
 function UI.Init(database)
     db = database
+    if _G.SoulboundTestFrame and type(_G.SoulboundTestFrame.Hide) == "function" then
+        _G.SoulboundTestFrame:Hide()
+    end
     BuildUI()
 end
 

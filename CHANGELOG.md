@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.7.1] - 2026-12-29
+
+- Corregido error de inicialización en clientes donde `EditBox:SetHintText` no existe (`UI.lua`).
+- Eliminados los botones de *Compartir con esta persona* y *Bloquear* de la tarjeta para dejar solo *Me gusta* / *Pasar*.
+- Se oculta el marco de prueba visual antiguo (`SoulboundTestFrame`) si quedó visible de una versión anterior.
+
 ## [0.7.0] - 2026-12-29
 
 - La pestaña **Cerca** pasa a llamarse **Descubrir** y muestra tarjetas tipo Tinder apiladas (una sobre otra).
