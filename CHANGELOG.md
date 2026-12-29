@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.9.16] - 2026-12-29
+
+- Icono de facción a la izquierda del nombre e icono de clase a la derecha del nivel.
+- Botones X/+ subidos para separarlos de la barra inferior.
+- Swipe: mantiene veredicto por izquierda/derecha y ahora permite arrastrar la tarjeta también en el eje Y.
+
 ## [0.9.15] - 2026-12-29
 
 - Botones de acción simplificados a solo `X` y `+`.

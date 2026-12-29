@@ -292,6 +292,24 @@ local function ShowCardModel(panel, candidate)
     SetClassIcon(texture, profile)
 end
 
+local function PositionTitleIcons(panel)
+    local title = panel and panel.title
+    if not title then return end
+    local w = 0
+    if title.GetStringWidth then
+        pcall(function() w = title:GetStringWidth() or 0 end)
+    end
+    local half = (w / 2) + 10
+    if panel.factionIcon and panel.factionIcon.ClearAllPoints then
+        panel.factionIcon:ClearAllPoints()
+        panel.factionIcon:SetPoint("RIGHT", title, "CENTER", -half, 0)
+    end
+    if panel.classIcon and panel.classIcon.ClearAllPoints then
+        panel.classIcon:ClearAllPoints()
+        panel.classIcon:SetPoint("LEFT", title, "CENTER", half, 0)
+    end
+end
+
 local function RefreshDiscover()
     BuildCandidateOrder()
     local panel = panels.discover
@@ -359,6 +377,7 @@ local function RefreshDiscover()
         panel.title:SetText(string.format("%s  · %s %s", p.name or currentCandidate.name, L.LEVEL, tostring(p.level or "?")))
         if SetClassIconTexture then SetClassIconTexture(panel.classIcon, p) end
         if SetFactionIcon then SetFactionIcon(panel.factionIcon, p.faction) end
+        PositionTitleIcons(panel)
         local details = { p.race, p.zone }
         local detailLine = ""
         for _, part in ipairs(details) do
@@ -398,6 +417,7 @@ local function RefreshDiscover()
                 s1.title:SetText(string.format("%s  · %s %s", np.name or nextC.name, L.LEVEL, tostring(np.level or "?")))
                 if SetClassIconTexture then SetClassIconTexture(s1.classIcon, np) end
                 if SetFactionIcon then SetFactionIcon(s1.factionIcon, np.faction) end
+                PositionTitleIcons(s1)
                 local details = { np.race, np.zone }
                 local line = ""
                 for _, part in ipairs(details) do
@@ -706,34 +726,34 @@ local function BuildUI()
         card.likeBadge:SetJustifyH("CENTER")
         card.likeBadge:Hide()
 
-        -- class + faction icons row (above name)
-        card.classIcon = card:CreateTexture(nil, "ARTWORK")
-        card.classIcon:SetSize(20, 20)
-        card.classIcon:SetPoint("TOP", -14, -(8 + 128 + 18))
-        card.classIcon:Hide()
-        card.factionIcon = card:CreateTexture(nil, "ARTWORK")
-        card.factionIcon:SetSize(20, 20)
-        card.factionIcon:SetPoint("TOP", 14, -(8 + 128 + 18))
-        card.factionIcon:Hide()
-
         card.title = MakeText(card, "", 16, { 1, 0.88, 0.45, 1 })
-        card.title:SetPoint("TOPLEFT", 10, -(8 + 128 + 42))
-        card.title:SetPoint("TOPRIGHT", -10, -(8 + 128 + 42))
+        card.title:SetPoint("TOPLEFT", 10, -(8 + 128 + 10))
+        card.title:SetPoint("TOPRIGHT", -10, -(8 + 128 + 10))
         card.title:SetJustifyH("CENTER")
 
+        -- faction left of name, class right of level (repositioned after title text is set)
+        card.factionIcon = card:CreateTexture(nil, "ARTWORK")
+        card.factionIcon:SetSize(18, 18)
+        card.factionIcon:SetPoint("RIGHT", card.title, "CENTER", -40, 0)
+        card.factionIcon:Hide()
+        card.classIcon = card:CreateTexture(nil, "ARTWORK")
+        card.classIcon:SetSize(18, 18)
+        card.classIcon:SetPoint("LEFT", card.title, "CENTER", 40, 0)
+        card.classIcon:Hide()
+
         card.details = MakeText(card, "", 11, COLORS.muted)
-        card.details:SetPoint("TOPLEFT", 10, -(8 + 128 + 62))
-        card.details:SetPoint("TOPRIGHT", -10, -(8 + 128 + 62))
+        card.details:SetPoint("TOPLEFT", 10, -(8 + 128 + 34))
+        card.details:SetPoint("TOPRIGHT", -10, -(8 + 128 + 34))
         card.details:SetJustifyH("CENTER")
 
         local divider = card:CreateTexture(nil, "ARTWORK")
-        divider:SetPoint("TOPLEFT", 18, -(8 + 128 + 82))
-        divider:SetPoint("TOPRIGHT", -18, -(8 + 128 + 82))
+        divider:SetPoint("TOPLEFT", 18, -(8 + 128 + 54))
+        divider:SetPoint("TOPRIGHT", -18, -(8 + 128 + 54))
         if divider.SetHeight then divider:SetHeight(1) end
         divider:SetColorTexture(0.85, 0.72, 0.25, 0.18)
         card.divider = divider
 
-        local scroll = MakeScrollArea(card, -(8 + 128 + 90), 8)
+        local scroll = MakeScrollArea(card, -(8 + 128 + 62), 8)
         card.scroll = scroll
         local child = scroll.child
 
@@ -864,11 +884,15 @@ local function BuildUI()
 
     local function SwipeBegin(self)
         if not currentCandidate then return end
-        local startX = (type(GetCursorPosition) == "function" and GetCursorPosition()) or 0
+        local startX, startY = 0, 0
+        if type(GetCursorPosition) == "function" then startX, startY = GetCursorPosition() end
         local scale = (self.GetEffectiveScale and self:GetEffectiveScale()) or (UIParent and UIParent:GetEffectiveScale()) or 1
         startX = startX / scale
+        startY = startY / scale
         self._swipeStartX = startX
+        self._swipeStartY = startY
         self._swipeDX = 0
+        self._swipeDY = 0
         self._swiping = true
         self:SetScript("OnUpdate", function()
             if self._swiping and type(IsMouseButtonDown) == "function" then
@@ -880,12 +904,15 @@ local function BuildUI()
                     return
                 end
             end
-            local x = (type(GetCursorPosition) == "function" and GetCursorPosition()) or 0
+            local x, y = 0, 0
+            if type(GetCursorPosition) == "function" then x, y = GetCursorPosition() end
             local s = (self.GetEffectiveScale and self:GetEffectiveScale()) or (UIParent and UIParent:GetEffectiveScale()) or 1
             local dx = (x / s) - (self._swipeStartX or (x / s))
+            local dy = (y / s) - (self._swipeStartY or (y / s))
             self._swipeDX = dx
+            self._swipeDY = dy
             if self.ClearAllPoints then self:ClearAllPoints() end
-            self:SetPoint("TOP", dx, CARD_Y)
+            self:SetPoint("TOP", dx, CARD_Y + dy)
             local hint = discover.swipeHint
             if hint then
                 if dx <= -60 then
@@ -917,7 +944,9 @@ local function BuildUI()
         self:SetScript("OnUpdate", nil)
         local dx = self._swipeDX or 0
         self._swipeDX = 0
+        self._swipeDY = 0
         self._swipeStartX = nil
+        self._swipeStartY = nil
         if dx <= -60 then
             DoPass()
         elseif dx >= 60 then
@@ -942,10 +971,10 @@ local function BuildUI()
 
     MakeFlatButton(discover, "X", 120, 32, COLORS.pass, function()
         DoPass()
-    end):SetPoint("TOP", -66, -376)
+    end):SetPoint("TOP", -66, -360)
     MakeFlatButton(discover, "+", 120, 32, COLORS.like, function()
         DoLike()
-    end):SetPoint("TOP", 66, -376)
+    end):SetPoint("TOP", 66, -360)
 
     -- Likes tab (incoming likes stack here until returned or passed)
     local likes = MakePanel(content, 304, 390, { 0, 0, 0, 0 })
