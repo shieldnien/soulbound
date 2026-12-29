@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.9.20] - 2026-12-29
+
+- Quitado el indicador "Devolver like" de las tarjetas.
+
 ## [0.9.19] - 2026-12-29
 
 - Retrato con fondo negro y 4px más de separación respecto al texto inferior.

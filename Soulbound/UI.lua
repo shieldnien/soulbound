@@ -321,7 +321,6 @@ local function RefreshDiscover()
 
     if #candidateOrder == 0 then
         currentCandidate = nil
-        panel.likeBadge:SetShown(false)
         panel.empty:Show()
         panel.card:Hide()
         for _, s in ipairs(panel.stack or {}) do s:Hide() end
@@ -372,7 +371,6 @@ local function RefreshDiscover()
         end
     end
 
-    panel.likeBadge:SetShown(Matches.HasIncomingLike(db.state, currentCandidate.name))
     ShowCardModel(panel, currentCandidate)
     local front = panel.front or panel
     if p then
@@ -715,11 +713,6 @@ local function BuildUI()
             end)
         end
 
-        card.likeBadge = MakeText(card, "♥ " .. L.LIKE_BACK .. "!", 11, { 1, 0.55, 0.72, 1 })
-        card.likeBadge:SetPoint("TOP", 0, -(8 + 128 + 6))
-        card.likeBadge:SetJustifyH("CENTER")
-        card.likeBadge:Hide()
-
         card.title = MakeText(card, "", 16, { 1, 0.88, 0.45, 1 })
         card.title:SetPoint("TOPLEFT", 10, -(8 + 128 + 14))
         card.title:SetPoint("TOPRIGHT", -10, -(8 + 128 + 14))
@@ -835,7 +828,6 @@ local function BuildUI()
     discover.model = card.model
     discover.modelBg = card.modelBg
     discover.title = card.title
-    discover.likeBadge = card.likeBadge
     discover.details = card.details
     discover.looking = card.looking
     discover.interests = card.interests
