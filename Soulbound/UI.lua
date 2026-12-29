@@ -1032,8 +1032,8 @@ local function BuildUI()
     profile.toggle:SetPoint("TOP", 0, -8)
 
     -- Player preview card
-    local pCard = MakePanel(profile, 280, 150, { 0.10, 0.09, 0.12, 1 })
-    pCard:SetPoint("TOP", 0, -44)
+    local pCard = MakePanel(profile, 280, 126, { 0.10, 0.09, 0.12, 1 })
+    pCard:SetPoint("TOP", 0, -42)
     profile.preview = pCard
 
     local pPortrait = pCard:CreateTexture(nil, "ARTWORK")
@@ -1066,17 +1066,17 @@ local function BuildUI()
     pCard.details:SetPoint("TOPRIGHT", -10, -52)
     pCard.details:SetJustifyH("LEFT")
 
-    pCard.bio = MakeText(pCard, "", 11, { 0.88, 0.85, 0.80, 1 })
-    pCard.bio:SetPoint("TOPLEFT", 10, -102)
-    pCard.bio:SetPoint("BOTTOMRIGHT", -10, 8)
+    pCard.bio = MakeText(pCard, "", 10, { 0.88, 0.85, 0.80, 1 })
+    pCard.bio:SetPoint("TOPLEFT", 10, -96)
+    pCard.bio:SetPoint("BOTTOMRIGHT", -10, 6)
     pCard.bio:SetJustifyH("LEFT")
 
     profile.lookingFor = MakeEditBox(profile, L.LOOKING_FOR_LABEL, 280, L.LOOKING_FOR_LABEL)
-    profile.lookingFor:SetPoint("TOP", 0, -202)
+    profile.lookingFor:SetPoint("TOP", 0, -174)
     profile.interests = MakeEditBox(profile, L.INTERESTS_LABEL, 280, L.INTERESTS_LABEL)
-    profile.interests:SetPoint("TOP", 0, -258)
+    profile.interests:SetPoint("TOP", 0, -228)
     profile.bio = MakeEditBox(profile, L.BIO_LABEL, 280, L.BIO_LABEL)
-    profile.bio:SetPoint("TOP", 0, -314)
+    profile.bio:SetPoint("TOP", 0, -282)
 
     profile.save = MakeFlatButton(profile, L.SAVE, 140, 30, { 0.45, 0.16, 0.26, 1 }, function()
         db.profile.lookingFor = Protocol.Sanitize(profile.lookingFor:GetText(), 40)
@@ -1085,7 +1085,7 @@ local function BuildUI()
         if RefreshProfile then RefreshProfile() end
         print("|cffFF6B9DSoulbound:|r", L.PROFILE_SAVED)
     end)
-    profile.save:SetPoint("TOP", 0, -366)
+    profile.save:SetPoint("TOP", 0, -340)
     mainFrame:Hide()
     SelectTab("discover")
 end

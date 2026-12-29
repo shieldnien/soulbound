@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.9.22] - 2026-12-29
+
+- Perfil: campos editables (Busco/Intereses/Sobre mí) visibles y recolocados junto a la vista previa de tarjeta.
+
 ## [0.9.21] - 2026-12-29
 
 - Perfil: vista previa de tu propia tarjeta entre el botón superior y Guardar.
