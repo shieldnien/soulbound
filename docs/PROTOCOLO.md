@@ -22,9 +22,9 @@ Delimitadores (`|`, `~`, `;`), NUL y caracteres de control se convierten en espa
 | Tipo | Payload | Cuándo se envía |
 | --- | --- | --- |
 | `PROFILE` | Perfil serializado | Solo al pulsar *Compartir con esta persona* o *Me gusta*, o como respuesta privada (máx. 1 cada 60 s por persona) |
-| `LIKE` | vacío | Al pulsar *Me gusta* hacia alguien cercano; va precedido de `PROFILE` si el perfil está activo |
+| `LIKE` | vacío | Al pulsar *Me gusta* o *Devolver like*; va precedido de `PROFILE` si el perfil está activo |
 | `PASS` | vacío | Al pulsar *Pasar* |
-| `MATCH` | vacío | Confirmación de match mutuo |
+| `MATCH` | vacío | Confirmación de match mutuo (se envía al completarse el like recíproco; el receptor abre el susurro privado) |
 
 `PROFILE` va por `SendAddonMessageLogged` (texto de usuario, reportable); el resto por `SendAddonMessage`.
 
@@ -43,6 +43,7 @@ Límites: 40 caracteres por campo (`bio`: 100). Si el payload supera 200 bytes, 
 ## Reglas de contacto y anti-spam
 
 - **Cero emisiones automáticas**: no existen balizas, heartbeats ni `PING`.
-- **Solo contactos conocidos**: se ignoran `PROFILE`/`LIKE`/`MATCH` de jugadores que no estén en la lista de cercanía (nombreplacas/objetivo/ratón), no tengan un perfil en esta zona o a quienes no hayamos dado like antes.
+- **Solo contactos conocidos**: se ignoran `PROFILE`/`LIKE`/`MATCH` de jugadores que no estén en la lista de cercanía (nombreplacas/objetivo/ratón), no tengan un perfil en esta zona, no nos hayan dado like o a quienes no hayamos dado like antes.
+- **Likes acumulables**: un `LIKE` entrante se guarda en `db.state.incomingLikes` (nombre + fecha) hasta que el jugador lo devuelva o lo pase; los likes duplicados no generan avisos repetidos. Al devolverlo, `Matches.Decide` detecta el like previo, emite `MATCH` y la UI abre `/w <jugador>` automáticamente.
 - **Respuesta limitada**: como máximo un `PROFILE` de respuesta cada 60 segundos por remitente, y solo si *Compartir mi perfil* está activo (por defecto).
 - **Caducidad de cercanía**: un jugador deja de contar como «cerca» 15 segundos después de dejar de verse; al cambiar de zona se limpian la lista y los perfiles de la zona anterior.

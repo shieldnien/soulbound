@@ -4,19 +4,20 @@ Addon de **WoW Forever 1.60.1** (Interface `16001`) para conocer gente **que tie
 
 > **Cero anuncios:** el addon **no envía nada** a General, Comercio, `/say`, hermandad ni grupo, y tampoco lee el chat público. Detecta pasivamente quién tienes cerca (nombreplacas, objetivo y ratón) y solo habla **en privado, uno a uno, cuando tú pulsas un botón**.
 
-## Qué incluye (v0.5.0)
+## Qué incluye (v0.6.0)
 
 - **Descubrimiento por cercanía visual, sin mensajes automáticos**:
   - Escanea cada segundo las nombreplacas visibles, tu objetivo y el ratón para construir la lista «Cerca de ti». No emite ningún paquete mientras observas.
   - **Filtro estricto por zona** (`Zone.lua`): los perfiles de otras zonas se descartan y se limpian al cambiar de zona.
   - Si aún no has intercambiado datos con alguien cercano, su tarjeta muestra solo el nombre y el botón **«Compartir con esta persona»**.
 - **Perfil activo por defecto (opt-out)**: al pulsar *Compartir con esta persona* o *Me gusta* se envía **un único susurro privado** con tu perfil; la otra persona responde en privado si quiere (o si tiene el perfil activo). Puedes desactivarlo en *Mi perfil*.
+- **Likes acumulables tipo Tinder**: la pestaña **Me gustas (N)** guarda todos los likes recibidos (con contador en la pestaña y aviso en la tarjeta) hasta que decidas **Devolver like** o **Pasar**. Puedes devolver el like desde *Me gustas* o desde *Cerca*; en ambos casos se genera el match y **se abre automáticamente la ventana de susurro privado**.
 - **Tarjetas y matches**: *Me gusta / Pasar / Bloquear*, lista de matches con *Susurrar* y detección de like mutuo por susurros privados.
 - **Pruebas unitarias** en Lua puro (`Protocol`, `Matches`, `Zone`), empaquetado y CI con Release automático.
 
 ## Instalación en WoW Forever
 
-1. Descarga `Soulbound-0.5.0.zip` desde [Releases](../../releases) (o genera tu zip con `./scripts/package.sh`).
+1. Descarga `Soulbound-0.6.0.zip` desde [Releases](../../releases) (o genera tu zip con `./scripts/package.sh`).
 2. Extrae la carpeta `Soulbound` (la que contiene `Soulbound.toc`) en:
 
    ```
@@ -32,15 +33,16 @@ Addon de **WoW Forever 1.60.1** (Interface `16001`) para conocer gente **que tie
 
 1. Ambos tienen Soulbound instalado y están físicamente cerca en la misma zona.
 2. Uno ve al otro en «Cerca de ti» y pulsa **«Compartir con esta persona»** o **«Me gusta»** → se envía **un solo susurro privado** (`WHISPER`) con su perfil (y el like, si aplica).
-3. El receptor ve la tarjeta y, con el perfil activo, responde en privado con el suyo (máx. 1 vez por minuto por persona).
-4. Si ambos se dan like, aparecen en **Matches** y pueden susurrarse con un clic.
+3. El receptor acumula el like en **Me gustas (N)** y, con el perfil activo, responde en privado con el suyo (máx. 1 vez por minuto por persona).
+4. Al **devolver el like** (desde *Me gustas* o desde *Cerca*) se genera el match, aparece en **Matches** y **se abre la ventana de susurro privado** automáticamente. Los likes pendientes se guardan en `SoulboundDB` entre sesiones.
 
 ## Comandos
 
 | Comando | Acción |
 | --- | --- |
 | `/sb`, `/soulbound` | Abre/cierra la ventana |
-| `/sb estado` | Muestra zona, perfil, gente cerca, perfiles recibidos y matches |
+| `/sb estado` | Muestra zona, perfil, gente cerca, likes recibidos, perfiles recibidos y matches |
+| `/sb likes` | Abre la pestaña con los likes recibidos pendientes |
 | `/sb perfil` | Abre la pestaña de perfil y el interruptor de privacidad |
 | `/sb matches` | Abre la lista de matches |
 | `/sb like <jugador>` | Envía un like privado (y tu perfil) por susurro |

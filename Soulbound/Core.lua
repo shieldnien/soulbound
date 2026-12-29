@@ -46,8 +46,13 @@ local function InitDatabase()
     for key, decision in pairs(saved.decisions or {}) do
         db.state.decisions[key] = decision
     end
-    for key in pairs(saved.incomingLikes or {}) do
-        db.state.incomingLikes[key] = true
+    for key, like in pairs(saved.incomingLikes or {}) do
+        if type(like) == "table" then
+            db.state.incomingLikes[key] = { name = like.name or key, since = like.since or 0 }
+        elseif like then
+            -- Migration from older schema where incomingLikes stored booleans.
+            db.state.incomingLikes[key] = { name = key, since = 0 }
+        end
     end
     for key, match in pairs(saved.matches or {}) do
         db.state.matches[key] = match
@@ -66,8 +71,9 @@ local callbacks = {
         ns.UI.Refresh()
     end,
     OnMatch = function(name)
-        Print(string.format(L.MATCH_FOUND, name, name))
+        Print(string.format(L.MATCH_OPEN_CHAT, name))
         ns.UI.ShowMatches()
+        ns.UI.OpenWhisper(name)
     end,
     OnIncomingLike = function(name)
         Print(string.format(L.INCOMING_LIKE, name, name))
@@ -93,9 +99,12 @@ local function HandleCommand(input)
         Print(string.format(L.STATUS,
             zone ~= "" and zone or L.STATUS_UNKNOWN,
             db.settings.shareProfile and L.PUBLIC or L.PRIVATE,
-            #ns.Comm.GetNearby(), known, #Matches.GetMatches(db.state)))
+            #ns.Comm.GetNearby(), #Matches.GetIncomingLikes(db.state),
+            known, #Matches.GetMatches(db.state)))
     elseif cmd == "perfil" or cmd == "profile" then
         ns.UI.ShowProfile()
+    elseif cmd == "likes" or cmd == "me-gustas" then
+        ns.UI.ShowLikes()
     elseif cmd == "matches" then
         ns.UI.ShowMatches()
     elseif cmd == "like" or cmd == "me-gusta" then
@@ -106,8 +115,6 @@ local function HandleCommand(input)
         local ok, result = ns.Comm.SendDecision(target, "LIKE")
         if not ok then
             Print(tostring(result))
-        elseif result and result.mutual then
-            ns.UI.ShowMatches()
         end
     elseif cmd == "pasar" or cmd == "pass" then
         if not target then Print(L.HELP); return end

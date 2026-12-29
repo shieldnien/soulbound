@@ -189,6 +189,7 @@ local function IsKnownContact(key, sender)
     return nearby[key] ~= nil
         or db.candidates[key] ~= nil
         or Matches.GetDecision(db.state, sender) ~= nil
+        or Matches.HasIncomingLike(db.state, sender)
 end
 
 local function OnAddonMessage(prefix, text, channel, sender)

@@ -11,7 +11,7 @@ end
 function Matches.NewState()
     return {
         decisions = {},     -- normalizedName -> "LIKE" | "PASS"
-        incomingLikes = {}, -- normalizedName -> true
+        incomingLikes = {}, -- normalizedName -> { name = displayName, since = timestamp }
         matches = {},       -- normalizedName -> { name = displayName, since = timestamp }
     }
 end
@@ -30,9 +30,35 @@ function Matches.GetMatches(state)
     return list
 end
 
+-- Pending likes received from other players, newest first.
+function Matches.GetIncomingLikes(state)
+    local list = {}
+    for _, like in pairs(state.incomingLikes) do
+        list[#list + 1] = like
+    end
+    table.sort(list, function(a, b)
+        if a.since ~= b.since then return a.since > b.since end
+        return a.name < b.name
+    end)
+    return list
+end
+
+function Matches.HasIncomingLike(state, name)
+    local key = NormalizeName(name)
+    return key ~= nil and state.incomingLikes[key] ~= nil
+end
+
 function Matches.GetDecision(state, name)
     local key = NormalizeName(name)
     return key and state.decisions[key] or nil
+end
+
+function Matches.DismissIncomingLike(state, name)
+    local key = NormalizeName(name)
+    if not key then return false end
+    state.incomingLikes[key] = nil
+    state.decisions[key] = "PASS"
+    return true
 end
 
 -- Called when the local player likes or passes on someone.
@@ -63,25 +89,31 @@ end
 function Matches.ReceiveLike(state, name, now)
     local key = NormalizeName(name)
     if not key then return nil, "invalid name" end
+    local timestamp = now or os.time()
 
     if state.decisions[key] == "LIKE" then
         state.incomingLikes[key] = nil
-        state.matches[key] = state.matches[key] or { name = name, since = now or os.time() }
+        state.matches[key] = state.matches[key] or { name = name, since = timestamp }
         return { mutual = true, name = name }
     end
 
     if state.decisions[key] ~= "PASS" then
-        state.incomingLikes[key] = true
+        if state.incomingLikes[key] then
+            -- Already accumulated; don't notify again (the MATCH message completes it).
+            return { mutual = false, name = name, ignored = true }
+        end
+        state.incomingLikes[key] = { name = name, since = timestamp }
         return { mutual = false, name = name }
     end
 
     return { mutual = false, name = name, ignored = true }
 end
 
+-- Idempotent: returns the new match, or nil if it was already recorded.
 function Matches.RecordMatch(state, name, now)
     local key = NormalizeName(name)
-    if not key then return nil end
-    state.matches[key] = state.matches[key] or { name = name, since = now or os.time() }
+    if not key or state.matches[key] then return nil end
+    state.matches[key] = { name = name, since = now or os.time() }
     state.decisions[key] = "LIKE"
     state.incomingLikes[key] = nil
     return state.matches[key]

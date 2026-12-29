@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.6.0] - 2026-12-29
+
+- **Likes acumulables tipo Tinder**: nueva pestaña *Me gustas (N)* con contador, lista persistente de likes recibidos y botones *Devolver like* / *Pasar*. La tarjeta de *Cerca* también marca si esa persona te dio like.
+- **Match + susurro automático**: al devolver un like (desde *Me gustas*, *Cerca* o `/sb like`) se confirma el match y se abre automáticamente la ventana de susurro privado con esa persona.
+- Corrección del flujo asimétrico: un `MATCH` entrante completa el match aunque los jugadores ya no estén a la vista; `RecordMatch` es idempotente para no duplicar avisos.
+- `/sb likes` y contador de likes recibidos en `/sb estado`; migración del formato de likes guardados.
+
 ## [0.5.0] - 2026-12-29
 
 - **Eliminadas todas las balizas y mensajes automáticos a canales**: no se envía nada a General, Comercio, `/say`, hermandad ni grupo; tampoco se lee el chat público.

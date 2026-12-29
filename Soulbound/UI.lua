@@ -142,6 +142,7 @@ local function RefreshDiscover()
 
     if #candidateOrder == 0 then
         currentCandidate = nil
+        panel.likeBadge:SetShown(false)
         panel.empty:Show()
         panel.card:Hide()
         return
@@ -152,6 +153,7 @@ local function RefreshDiscover()
     panel.empty:Hide()
     panel.card:Show()
 
+    panel.likeBadge:SetShown(Matches.HasIncomingLike(db.state, currentCandidate.name))
     if p then
         panel.title:SetText(string.format("%s  ·  %s %s", p.name or currentCandidate.name, L.LEVEL, tostring(p.level or "?")))
         local details = { p.race, p.class, p.faction, p.zone }
@@ -174,6 +176,61 @@ local function RefreshDiscover()
         panel.looking:SetText("")
         panel.interests:SetText(L.NAMEPLATE_HINT)
         panel.bio:SetText("")
+    end
+end
+
+local lastLikesCount = -1
+
+local function UpdateLikesBadge()
+    if not tabButtons.likes then return false end
+    local count = #Matches.GetIncomingLikes(db.state)
+    tabButtons.likes.label:SetText(string.format(L.LIKES_BADGE, count))
+    local changed = count ~= lastLikesCount
+    lastLikesCount = count
+    return changed
+end
+
+local function RefreshLikes()
+    local panel = panels.likes
+    for _, child in ipairs(panel.rows) do
+        child:Hide()
+    end
+    panel.rows = {}
+    UpdateLikesBadge()
+
+    local likes = Matches.GetIncomingLikes(db.state)
+    if #likes == 0 then
+        panel.empty:Show()
+        return
+    end
+    panel.empty:Hide()
+
+    local y = -12
+    for i, like in ipairs(likes) do
+        if i > 12 then break end
+        local row = MakePanel(panel, 340, 48, { 0.18, 0.13, 0.23, 0.95 })
+        row:SetPoint("TOPLEFT", 20, y)
+        local name = MakeText(row, like.name, 14, { 1, 1, 1, 1 })
+        name:SetPoint("TOPLEFT", 10, -6)
+        MakeButton(row, L.LIKE_BACK, 96, 22, COLORS.like, function()
+            ns.Comm.SendDecision(like.name, "LIKE")
+            SelectTab(activeTab)
+        end):SetPoint("BOTTOMLEFT", 10, 4)
+        MakeButton(row, L.DISMISS_LIKE, 72, 22, COLORS.pass, function()
+            Matches.DismissIncomingLike(db.state, like.name)
+            SelectTab(activeTab)
+        end):SetPoint("BOTTOMLEFT", 114, 4)
+        panel.rows[#panel.rows + 1] = row
+        y = y - 56
+    end
+end
+
+local function OpenWhisper(name)
+    if not name or name == "" then return end
+    if type(ChatFrame_OpenChat) == "function" then
+        ChatFrame_OpenChat("/w " .. name .. " ")
+    else
+        print("|cffFF6B9DSoulbound:|r", string.format(L.MATCH_FOUND, name, name))
     end
 end
 
@@ -200,11 +257,7 @@ local function RefreshMatches()
         name:SetPoint("LEFT", 10, 0)
         name:SetJustifyV("MIDDLE")
         MakeButton(row, L.WHISPER, 84, 24, COLORS.accent, function()
-            if type(ChatFrame_OpenChat) == "function" then
-                ChatFrame_OpenChat("/w " .. match.name .. " ")
-            else
-                print("|cffFF6B9DSoulbound:|r", match.name)
-            end
+            OpenWhisper(match.name)
         end):SetPoint("RIGHT", -6, 0)
         panel.rows[#panel.rows + 1] = row
         y = y - 40
@@ -221,6 +274,7 @@ end
 
 local function SelectTab(tab)
     activeTab = tab
+    UpdateLikesBadge()
     for name, button in pairs(tabButtons) do
         button.label:SetTextColor(unpack(name == tab and COLORS.accent or COLORS.muted))
     end
@@ -228,6 +282,7 @@ local function SelectTab(tab)
         panel:SetShown(name == tab)
     end
     if tab == "discover" then RefreshDiscover()
+    elseif tab == "likes" then RefreshLikes()
     elseif tab == "matches" then RefreshMatches()
     elseif tab == "profile" then RefreshProfile() end
 end
@@ -249,14 +304,16 @@ local function BuildUI()
     MakeButton(mainFrame, "X", 24, 24, COLORS.pass, function() mainFrame:Hide() end):SetPoint("TOPRIGHT", -12, -10)
 
     local tabs = {
-        { key = "discover", label = L.TAB_DISCOVER, x = 18 },
-        { key = "matches", label = L.TAB_MATCHES, x = 132 },
-        { key = "profile", label = L.TAB_PROFILE, x = 244 },
+        { key = "discover", label = L.TAB_DISCOVER, x = 12, width = 78 },
+        { key = "likes", label = L.LIKES_BADGE:format(0), x = 94, width = 104 },
+        { key = "matches", label = L.TAB_MATCHES, x = 202, width = 78 },
+        { key = "profile", label = L.TAB_PROFILE, x = 284, width = 84 },
     }
     for _, t in ipairs(tabs) do
-        local b = MakeButton(mainFrame, t.label, 108, 26, { 0.20, 0.15, 0.25, 0.95 }, function()
+        local b = MakeButton(mainFrame, t.label, t.width, 26, { 0.20, 0.15, 0.25, 0.95 }, function()
             SelectTab(t.key)
         end)
+        b.label:SetFont((b.label:GetFont() or "Fonts\\FRIZQT__.TTF"), 11)
         b:SetPoint("TOPLEFT", t.x, -46)
         tabButtons[t.key] = b
     end
@@ -281,7 +338,11 @@ local function BuildUI()
     card:SetPoint("TOPLEFT", 12, -34)
     discover.title = MakeText(card, "", 16, COLORS.accent)
     discover.title:SetPoint("TOPLEFT", 16, -14)
-    discover.title:SetPoint("TOPRIGHT", -16, -14)
+    discover.title:SetPoint("TOPRIGHT", -110, -14)
+    discover.likeBadge = MakeText(card, L.LIKE_BACK .. "!", 11, COLORS.accent)
+    discover.likeBadge:SetPoint("TOPRIGHT", -14, -14)
+    discover.likeBadge:SetJustifyH("RIGHT")
+    discover.likeBadge:Hide()
     discover.details = MakeText(card, "", 12, COLORS.muted)
     discover.details:SetPoint("TOPLEFT", 16, -42)
     discover.details:SetPoint("TOPRIGHT", -16, -42)
@@ -324,6 +385,16 @@ local function BuildUI()
         end
     end):SetPoint("TOPLEFT", 132, -336)
     panels.discover = discover
+
+    -- Likes tab (incoming likes stack here until returned or passed)
+    local likes = MakePanel(content, 344, 390, { 0, 0, 0, 0 })
+    likes:SetAllPoints()
+    likes.empty = MakeText(likes, L.NO_INCOMING_LIKES, 13, COLORS.muted)
+    likes.empty:SetPoint("TOPLEFT", 20, -30)
+    likes.empty:SetPoint("TOPRIGHT", -20, -30)
+    likes.empty:SetJustifyH("CENTER")
+    likes.rows = {}
+    panels.likes = likes
 
     -- Matches tab
     local matches = MakePanel(content, 344, 390, { 0, 0, 0, 0 })
@@ -383,11 +454,24 @@ end
 
 function UI.Refresh()
     if not mainFrame then return end
-    SelectTab(activeTab)
+    local likesChanged = UpdateLikesBadge()
+    if activeTab == "discover" then
+        RefreshDiscover()
+    elseif activeTab == "likes" and likesChanged then
+        RefreshLikes()
+    end
+end
+
+function UI.ShowLikes()
+    UI.Toggle("likes")
 end
 
 function UI.ShowMatches()
     UI.Toggle("matches")
+end
+
+function UI.OpenWhisper(name)
+    OpenWhisper(name)
 end
 
 function UI.ShowProfile()
