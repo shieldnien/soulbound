@@ -211,40 +211,6 @@ local function TrySetUnitModel(model, unit)
     return true
 end
 
-local CLASS_FILE_BY_LOCAL = {}
-do
-    local male = rawget(_G, "LOCALIZED_CLASS_NAMES_MALE") or {}
-    local female = rawget(_G, "LOCALIZED_CLASS_NAMES_FEMALE") or {}
-    for token, localized in pairs(male) do CLASS_FILE_BY_LOCAL[localized] = token end
-    for token, localized in pairs(female) do CLASS_FILE_BY_LOCAL[localized] = token end
-end
-
-local function ResolveClassFile(profile)
-    if type(profile) ~= "table" then return nil end
-    local token = profile.classFile
-    if type(token) == "string" and token ~= "" then return token:upper() end
-    local localized = profile.class
-    if type(localized) == "string" and localized ~= "" then
-        return CLASS_FILE_BY_LOCAL[localized]
-    end
-    return nil
-end
-
-local function SetClassIcon(texture, profile)
-    if not texture then return end
-    local token = ResolveClassFile(profile)
-    local coords = token and rawget(_G, "CLASS_ICON_TCOORDS") and CLASS_ICON_TCOORDS[token]
-    if coords and type(texture.SetTexCoord) == "function" then
-        if SetTextureSafe(texture, "Interface\\Glues\\CharacterCreate\\UI-CharacterCreate-Classes") then
-            pcall(function() texture:SetTexCoord(coords[1], coords[2], coords[3], coords[4]) end)
-            if texture.Show then texture:Show() end
-            return
-        end
-    end
-    if texture.SetTexture then pcall(function() texture:SetTexture(nil) end) end
-    if texture.SetColorTexture then pcall(function() texture:SetColorTexture(0.25, 0.22, 0.28, 1) end) end
-end
-
 local function ShowCardModel(panel, candidate)
     local model = panel.model
     if not model then return end
@@ -359,40 +325,20 @@ local function RefreshLikes()
     local y = -12
     for i, like in ipairs(likes) do
         if i > 12 then break end
-        local row = MakePanel(panel, 340, 52, { 0.16, 0.14, 0.18, 0.95 })
+        local row = MakePanel(panel, 340, 48, { 0.18, 0.13, 0.23, 0.95 })
         row:SetPoint("TOPLEFT", 20, y)
-
-        local classIcon = row:CreateTexture(nil, "ARTWORK")
-        classIcon:SetSize(24, 24)
-        classIcon:SetPoint("TOPLEFT", 10, -8)
-        local key = Protocol.NormalizeName(like.name)
-        local candidate = key and db.candidates[key]
-        local profile = candidate and candidate.profile
-        SetClassIcon(classIcon, profile)
-
         local name = MakeText(row, like.name, 14, { 1, 1, 1, 1 })
-        name:SetPoint("TOPLEFT", 42, -8)
-
-        local rightText = ""
-        if profile then
-            local lvl = profile.level and ("Nivel " .. tostring(profile.level)) or ""
-            local race = profile.race or ""
-            rightText = (lvl ~= "" and lvl or "") .. ((lvl ~= "" and race ~= "") and " " or "") .. race
-        end
-        local meta = MakeText(row, rightText, 11, COLORS.muted)
-        meta:SetPoint("TOPRIGHT", -10, -10)
-        meta:SetJustifyH("RIGHT")
-
-        MakeFlatButton(row, L.LIKE_BACK, 96, 20, COLORS.like, function()
+        name:SetPoint("TOPLEFT", 10, -6)
+        MakeButton(row, L.LIKE_BACK, 96, 22, COLORS.like, function()
             ns.Comm.SendDecision(like.name, "LIKE")
             SelectTab(activeTab)
-        end):SetPoint("BOTTOMLEFT", 42, 6)
-        MakeFlatButton(row, L.DISMISS_LIKE, 72, 20, COLORS.pass, function()
+        end):SetPoint("BOTTOMLEFT", 10, 4)
+        MakeButton(row, L.DISMISS_LIKE, 72, 22, COLORS.pass, function()
             Matches.DismissIncomingLike(db.state, like.name)
             SelectTab(activeTab)
-        end):SetPoint("BOTTOMLEFT", 146, 6)
+        end):SetPoint("BOTTOMLEFT", 114, 4)
         panel.rows[#panel.rows + 1] = row
-        y = y - 60
+        y = y - 56
     end
 end
 

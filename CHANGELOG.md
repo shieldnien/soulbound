@@ -1,10 +1,5 @@
 # Changelog
 
-## [0.9.4] - 2026-12-29
-
-- En *Me gustas* se muestra icono de clase, nombre y nivel+raza del perfil.
-- El perfil incluye `classFile` (compatible hacia atrás) para resolver iconos de clase.
-
 ## [0.9.3] - 2026-12-29
 
 - Eliminado el contador de tarjetas (`1/N`) y los contadores de cerca/tarjetas en la cabecera.

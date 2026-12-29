@@ -110,19 +110,19 @@ local function HandleCommand(input)
         ns.Comm.SetDemoMode(true)
         local dummies = {
             {
-                name = "Aelyra", level = 27, class = "Maga", classFile = "MAGE", race = "Elfa de la noche",
+                name = "Aelyra", level = 27, class = "Maga", race = "Elfa de la noche",
                 faction = "Alianza", guild = "Luna de Plata", lookingFor = "Mazmorras, amigos",
                 interests = "Explorar, transmog, RP",
                 bio = "Siempre lista para una run y una buena charla en Ventormenta.",
             },
             {
-                name = "Brukk", level = 35, class = "Guerrero", classFile = "WARRIOR", race = "Orco",
+                name = "Brukk", level = 35, class = "Guerrero", race = "Orco",
                 faction = "Horda", guild = "Puño de Acero", lookingFor = "PvP, leveo",
                 interests = "Duelos, herrería",
                 bio = "Busco compañeros para conquistar Azeroth y tomar algo después.",
             },
             {
-                name = "Mirelle", level = 19, class = "Sacerdotisa", classFile = "PRIEST", race = "Humana",
+                name = "Mirelle", level = 19, class = "Sacerdotisa", race = "Humana",
                 faction = "Alianza", guild = "Cáliz Dorado", lookingFor = "Amistad, roleplay",
                 interests = "Historias, pesca, eventos",
                 bio = "Recién llegada a la ciudad. Me encanta conocer gente nueva.",
@@ -139,8 +139,8 @@ local function HandleCommand(input)
             db.candidates[key] = {
                 name = d.name,
                 profile = {
-                    name = d.name, level = d.level, class = d.class, classFile = d.classFile,
-                    race = d.race, faction = d.faction, zone = (zone ~= "" and zone) or "Ventormenta",
+                    name = d.name, level = d.level, class = d.class, race = d.race,
+                    faction = d.faction, zone = (zone ~= "" and zone) or "Ventormenta",
                     guild = d.guild, lookingFor = d.lookingFor,
                     interests = d.interests, bio = d.bio,
                 },
