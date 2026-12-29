@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.9.10] - 2026-12-29
+
+- Swipe: umbral de activación alineado con el indicador (60px) para que al soltar sí ejecute Like/Pasar.
+- Tarjeta posterior: queda detrás de la principal (z-order) y muestra la misma estructura de datos/preview del siguiente candidato.
+
 ## [0.9.9] - 2026-12-29
 
 - Compatibilidad Forever/1.12: fallback de argumento de botón (`arg1`) en handlers de mouse del swipe.

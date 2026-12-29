@@ -259,24 +259,35 @@ local function RefreshDiscover()
         local hasNext = #candidateOrder >= 2
         panel.stack[1]:SetShown(hasNext)
         panel.stack[2]:SetShown(#candidateOrder >= 3)
-        if hasNext and panel.stack[1].title then
+        local s1 = panel.stack[1]
+        if hasNext and s1 and s1.title then
             local nextC = candidateOrder[2]
             local np = nextC.profile
             if np then
-                panel.stack[1].title:SetText(string.format("%s  ·  %s %s", np.name or nextC.name, L.LEVEL, tostring(np.level or "?")))
+                s1.title:SetText(string.format("%s  ·  %s %s", np.name or nextC.name, L.LEVEL, tostring(np.level or "?")))
                 local details = { np.race, np.class, np.faction }
                 local line = ""
                 for _, part in ipairs(details) do
                     if part and part ~= "" then line = line == "" and part or (line .. " · " .. part) end
                 end
-                panel.stack[1].details:SetText(line)
+                if np.guild and np.guild ~= "" then line = line .. "\n<" .. np.guild .. ">" end
+                s1.details:SetText(line)
+                s1.looking:SetText(L.LOOKING_FOR .. ": " .. ((np.lookingFor and np.lookingFor ~= "") and np.lookingFor or "—"))
+                s1.interests:SetText(L.INTERESTS .. ": " .. ((np.interests and np.interests ~= "") and np.interests or "—"))
+                s1.bio:SetText(np.bio or "")
             else
-                panel.stack[1].title:SetText(nextC.name)
-                panel.stack[1].details:SetText("")
+                s1.title:SetText(nextC.name)
+                s1.details:SetText("")
+                s1.looking:SetText("")
+                s1.interests:SetText("")
+                s1.bio:SetText("")
             end
-        elseif panel.stack[1].title then
-            panel.stack[1].title:SetText("")
-            panel.stack[1].details:SetText("")
+        elseif s1 and s1.title then
+            s1.title:SetText("")
+            s1.details:SetText("")
+            s1.looking:SetText("")
+            s1.interests:SetText("")
+            s1.bio:SetText("")
         end
     end
 
@@ -519,21 +530,45 @@ local function BuildUI()
 
     -- Tinder-like stack: cards behind hint at more discoveries.
     discover.stack = {}
-    local stack2 = MakePanel(discover, 292, 216, { 0.14, 0.11, 0.18, 0.9 })
+    local stack2 = MakePanel(discover, 292, 216, COLORS.panel)
     stack2:SetPoint("TOP", 0, -72)
-    local stack1 = MakePanel(discover, 296, 216, { 0.17, 0.13, 0.22, 0.95 })
+    if stack2.SetAlpha then stack2:SetAlpha(0.45) end
+
+    local stack1 = MakePanel(discover, 296, 216, COLORS.panel)
     stack1:SetPoint("TOP", 0, -76)
-    stack1.title = MakeText(stack1, "", 14, COLORS.accent)
-    stack1.title:SetPoint("TOPLEFT", 14, -14)
+    if stack1.SetAlpha then stack1:SetAlpha(0.85) end
+    local s1ModelBg = stack1:CreateTexture(nil, "ARTWORK")
+    s1ModelBg:SetPoint("TOPLEFT", 8, -10)
+    s1ModelBg:SetSize(104, 196)
+    s1ModelBg:SetColorTexture(0.08, 0.06, 0.12, 0.9)
+    stack1.modelBg = s1ModelBg
+    local s1TextLeft = 122
+    stack1.title = MakeText(stack1, "", 16, COLORS.accent)
+    stack1.title:SetPoint("TOPLEFT", s1TextLeft, -14)
     stack1.title:SetPoint("TOPRIGHT", -14, -14)
-    stack1.details = MakeText(stack1, "", 11, COLORS.muted)
-    stack1.details:SetPoint("TOPLEFT", 14, -36)
-    stack1.details:SetPoint("TOPRIGHT", -14, -36)
+    stack1.details = MakeText(stack1, "", 12, COLORS.muted)
+    stack1.details:SetPoint("TOPLEFT", s1TextLeft, -54)
+    stack1.details:SetPoint("TOPRIGHT", -14, -54)
+    stack1.looking = MakeText(stack1, "", 12, { 1, 1, 1, 1 })
+    stack1.looking:SetPoint("TOPLEFT", s1TextLeft, -98)
+    stack1.looking:SetPoint("TOPRIGHT", -14, -98)
+    stack1.interests = MakeText(stack1, "", 12, { 1, 1, 1, 1 })
+    stack1.interests:SetPoint("TOPLEFT", s1TextLeft, -128)
+    stack1.interests:SetPoint("TOPRIGHT", -14, -128)
+    stack1.bio = MakeText(stack1, "", 12, { 0.9, 0.88, 0.92, 1 })
+    stack1.bio:SetPoint("TOPLEFT", s1TextLeft, -158)
+    stack1.bio:SetPoint("BOTTOMRIGHT", -14, 12)
+
     discover.stack[1] = stack1
     discover.stack[2] = stack2
 
     local card = MakePanel(discover, 300, 216, COLORS.panel)
     card:SetPoint("TOP", 0, -80)
+
+    local baseLevel = (discover.GetFrameLevel and discover:GetFrameLevel()) or 0
+    if stack2.SetFrameLevel then stack2:SetFrameLevel(baseLevel + 1) end
+    if stack1.SetFrameLevel then stack1:SetFrameLevel(baseLevel + 2) end
+    if card.SetFrameLevel then card:SetFrameLevel(baseLevel + 5) end
 
     -- 3D model (RareScanner-like): shows a character preview when a visible unit is available.
     local model = CreateFrame("DressUpModel", nil, card)
@@ -627,13 +662,21 @@ local function BuildUI()
             self:SetPoint("TOP", dx, -80)
             local hint = discover.swipeHint
             if hint then
-                if dx <= -50 then
-                    hint:SetText("< " .. L.LIKE)
+                if dx <= -60 then
+                    hint:SetText("< " .. L.LIKE .. "!")
                     if hint.SetTextColor then hint:SetTextColor(0.95, 0.35, 0.55, 1) end
                     hint:Show()
-                elseif dx >= 50 then
-                    hint:SetText(L.PASS .. " >")
+                elseif dx >= 60 then
+                    hint:SetText(L.PASS .. "! >")
                     if hint.SetTextColor then hint:SetTextColor(0.85, 0.82, 0.75, 1) end
+                    hint:Show()
+                elseif dx <= -25 then
+                    hint:SetText("< " .. L.LIKE)
+                    if hint.SetTextColor then hint:SetTextColor(0.75, 0.35, 0.50, 0.8) end
+                    hint:Show()
+                elseif dx >= 25 then
+                    hint:SetText(L.PASS .. " >")
+                    if hint.SetTextColor then hint:SetTextColor(0.75, 0.72, 0.68, 0.8) end
                     hint:Show()
                 else
                     hint:Hide()
@@ -649,9 +692,9 @@ local function BuildUI()
         local dx = self._swipeDX or 0
         self._swipeDX = 0
         self._swipeStartX = nil
-        if dx <= -70 then
+        if dx <= -60 then
             DoLike()
-        elseif dx >= 70 then
+        elseif dx >= 60 then
             DoPass()
         else
             ResetCardPosition()
