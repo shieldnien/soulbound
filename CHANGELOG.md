@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.9.17] - 2026-12-29
+
+- Tarjeta subida 6px.
+- Cabecera superior: se quita el prefijo "Zona:" y se muestra la zona en amarillo estilo título WoW.
+
 ## [0.9.16] - 2026-12-29
 
 - Icono de facción a la izquierda del nombre e icono de clase a la derecha del nivel.

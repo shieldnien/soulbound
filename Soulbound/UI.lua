@@ -315,7 +315,7 @@ local function RefreshDiscover()
     local panel = panels.discover
 
     local zone = ns.Comm.GetCurrentZone()
-    panel.status:SetText(string.format(L.ZONE_STATUS, zone ~= "" and zone or "-"))
+    panel.status:SetText(zone ~= "" and zone or "-")
 
     if #candidateOrder == 0 then
         currentCandidate = nil
@@ -654,9 +654,9 @@ local function BuildUI()
     discover:SetAllPoints()
     discover:Hide()
     panels.discover = discover
-    discover.status = MakeText(discover, "", 11, COLORS.muted)
-    discover.status:SetPoint("TOPLEFT", 12, -10)
-    discover.status:SetPoint("TOPRIGHT", -12, -10)
+    discover.status = MakeText(discover, "", 13, { 1, 0.82, 0, 1 })
+    discover.status:SetPoint("TOPLEFT", 12, -8)
+    discover.status:SetPoint("TOPRIGHT", -12, -8)
     discover.status:SetJustifyH("CENTER")
     discover.empty = MakeText(discover, L.NO_CANDIDATES, 13, COLORS.muted)
     discover.empty:SetPoint("LEFT", 24, 0)
@@ -665,7 +665,7 @@ local function BuildUI()
     discover.empty:SetJustifyV("MIDDLE")
 
     -- Next-candidate card behind: fully occluded by the front card until swipe/decision.
-    local CARD_Y = -44
+    local CARD_Y = -38
     local CARD_H = 320
     local CARD_W = 300
     local PORTRAIT = 128
@@ -971,10 +971,10 @@ local function BuildUI()
 
     MakeFlatButton(discover, "X", 120, 32, COLORS.pass, function()
         DoPass()
-    end):SetPoint("TOP", -66, -360)
+    end):SetPoint("TOP", -66, -366)
     MakeFlatButton(discover, "+", 120, 32, COLORS.like, function()
         DoLike()
-    end):SetPoint("TOP", 66, -360)
+    end):SetPoint("TOP", 66, -366)
 
     -- Likes tab (incoming likes stack here until returned or passed)
     local likes = MakePanel(content, 304, 390, { 0, 0, 0, 0 })
