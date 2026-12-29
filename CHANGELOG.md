@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.6.1] - 2026-12-29
+
+- **Corrección crítica de la interfaz en blanco/transparente**: `MakeText` usaba `GameFontNormal` + `FontString:GetFont()` + `SetFont()`, que en Forever 1.60.1 puede devolver fuentes secretas y hacer fallar la creación del primer texto, dejando la ventana vacía. Ahora se crean fuentes propias con `STANDARD_TEXT_FONT` (sin `GetFont()`), con fallback seguro.
+- La ventana se oculta inmediatamente al crearse y la inicialización va protegida con `pcall`, mostrando cualquier error en el chat en vez de dejar un cuadrado vacío.
+
 ## [0.6.0] - 2026-12-29
 
 - **Likes acumulables tipo Tinder**: nueva pestaña *Me gustas (N)* con contador, lista persistente de likes recibidos y botones *Devolver like* / *Pasar*. La tarjeta de *Cerca* también marca si esa persona te dio like.

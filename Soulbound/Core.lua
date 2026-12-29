@@ -145,8 +145,14 @@ eventFrame:RegisterEvent("ZONE_CHANGED_NEW_AREA")
 eventFrame:SetScript("OnEvent", function(_, event, ...)
     if event == "PLAYER_LOGIN" then
         db = InitDatabase()
-        ns.Comm.Init(db, callbacks)
-        ns.UI.Init(db)
+        local ok, err = pcall(function()
+            ns.Comm.Init(db, callbacks)
+            ns.UI.Init(db)
+        end)
+        if not ok then
+            Print("error al inicializar la interfaz:", tostring(err))
+            return
+        end
 
         if not db.settings.seenIntro then
             db.settings.seenIntro = true

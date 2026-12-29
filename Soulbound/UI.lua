@@ -37,14 +37,39 @@ local function MakePanel(parent, width, height, color)
     return f
 end
 
+-- Own font objects built from a plain string path: avoids GameFontNormal / GetFont(),
+-- which can carry secret font aspects in Forever 1.60.1 and make FontStrings blank.
+local fontObjects = {}
+local function GetFontObject(size)
+    local key = tostring(size)
+    if fontObjects[key] then return fontObjects[key] end
+    local path = (type(STANDARD_TEXT_FONT) == "string" and STANDARD_TEXT_FONT ~= "")
+        and STANDARD_TEXT_FONT or nil
+    local name = "SoulboundFont_" .. key:gsub("%.", "_")
+    local font = path and _G[name]
+    if not font and path then
+        local ok, created = pcall(CreateFont, name)
+        if ok and created then
+            local applied = pcall(function() created:SetFont(path, size) end)
+            if applied then
+                font = created
+            end
+        end
+    end
+    fontObjects[key] = font
+    return font
+end
+
 local function MakeText(parent, text, size, color)
     local fs = parent:CreateFontString(nil, "ARTWORK")
-    if GameFontNormal ~= nil then
-        fs:SetFontObject(GameFontNormal)
-    end
     if size then
-        local fontPath = fs:GetFont()
-        fs:SetFont(fontPath or "Fonts\\FRIZQT__.TTF", size)
+        local font = GetFontObject(size)
+        if font then
+            pcall(function() fs:SetFontObject(font) end)
+        else
+            -- Fallback to the client's default font; never use GetFont() here.
+            pcall(function() fs:SetFont(STANDARD_TEXT_FONT, size) end)
+        end
     end
     fs:SetText(text or "")
     fs:SetJustifyH("LEFT")
@@ -53,11 +78,11 @@ local function MakeText(parent, text, size, color)
     return fs
 end
 
-local function MakeButton(parent, label, width, height, color, onClick)
+local function MakeButton(parent, label, width, height, color, onClick, fontSize)
     local b = CreateFrame("Button", nil, parent)
     b:SetSize(width, height)
     Solid(b, "BACKGROUND", color or COLORS.pass)
-    local fs = MakeText(b, label, 13, { 1, 1, 1, 1 })
+    local fs = MakeText(b, label, fontSize or 13, { 1, 1, 1, 1 })
     fs:SetJustifyH("CENTER")
     fs:SetJustifyV("MIDDLE")
     fs:SetPoint("CENTER")
@@ -289,6 +314,7 @@ end
 
 local function BuildUI()
     mainFrame = CreateFrame("Frame", "SoulboundFrame", UIParent)
+    mainFrame:Hide() -- hidden until fully built, so a failure never leaves a blank window
     mainFrame:SetSize(380, 480)
     mainFrame:SetPoint("CENTER")
     mainFrame:SetFrameStrata("DIALOG")
@@ -312,8 +338,7 @@ local function BuildUI()
     for _, t in ipairs(tabs) do
         local b = MakeButton(mainFrame, t.label, t.width, 26, { 0.20, 0.15, 0.25, 0.95 }, function()
             SelectTab(t.key)
-        end)
-        b.label:SetFont((b.label:GetFont() or "Fonts\\FRIZQT__.TTF"), 11)
+        end, 11)
         b:SetPoint("TOPLEFT", t.x, -46)
         tabButtons[t.key] = b
     end
