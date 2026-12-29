@@ -248,10 +248,8 @@ local function RefreshDiscover()
     BuildCandidateOrder()
     local panel = panels.discover
 
-    local nearby = ns.Comm.GetNearby()
     local zone = ns.Comm.GetCurrentZone()
-    panel.status:SetText(string.format(L.ZONE_STATUS,
-        zone ~= "" and zone or "-", #nearby, #candidateOrder))
+    panel.status:SetText(string.format(L.ZONE_STATUS, zone ~= "" and zone or "-"))
 
     if #candidateOrder == 0 then
         currentCandidate = nil
@@ -272,7 +270,6 @@ local function RefreshDiscover()
     end
 
     panel.likeBadge:SetShown(Matches.HasIncomingLike(db.state, currentCandidate.name))
-    panel.counter:SetText(#candidateOrder > 1 and ("1 / " .. #candidateOrder) or "")
     ShowCardModel(panel, currentCandidate)
     if p then
         panel.title:SetText(string.format("%s  ·  %s %s", p.name or currentCandidate.name, L.LEVEL, tostring(p.level or "?")))
@@ -525,9 +522,6 @@ local function BuildUI()
     discover.likeBadge:SetPoint("TOPLEFT", textLeft, -36)
     discover.likeBadge:SetJustifyH("LEFT")
     discover.likeBadge:Hide()
-    discover.counter = MakeText(card, "", 11, COLORS.muted)
-    discover.counter:SetPoint("TOPRIGHT", -14, -36)
-    discover.counter:SetJustifyH("RIGHT")
     discover.details = MakeText(card, "", 12, COLORS.muted)
     discover.details:SetPoint("TOPLEFT", textLeft, -54)
     discover.details:SetPoint("TOPRIGHT", -14, -54)

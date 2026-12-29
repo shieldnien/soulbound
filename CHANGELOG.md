@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.9.3] - 2026-12-29
+
+- Eliminado el contador de tarjetas (`1/N`) y los contadores de cerca/tarjetas en la cabecera.
+
 ## [0.9.2] - 2026-12-29
 
 - Bloque de Descubrir centrado también en vertical.
