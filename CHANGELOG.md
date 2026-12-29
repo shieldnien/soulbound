@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.9.15] - 2026-12-29
+
+- Botones de acción simplificados a solo `X` y `+`.
+- Iconos de clase y facción encima del nombre/nivel; se quitan clase y facción de la línea de texto inferior.
+
 ## [0.9.14] - 2026-12-29
 
 - Rediseño visual de tarjeta (híbrido A+B): estilo WoW más limpio y moderno.

@@ -200,6 +200,43 @@ local function TrySetPortrait(texture, unit)
     return ok
 end
 
+local function SetFactionIcon(texture, faction)
+    if not texture then return end
+    local f = type(faction) == "string" and faction:lower() or ""
+    local path = nil
+    if f:find("alliance") or f:find("alianza") then
+        path = "Interface\\TargetingFrame\\UI-PVP-Alliance"
+    elseif f:find("horde") or f:find("horda") then
+        path = "Interface\\TargetingFrame\\UI-PVP-Horde"
+    end
+    if path then
+        local ok = pcall(function()
+            if texture.SetTexCoord then texture:SetTexCoord(0, 1, 0, 1) end
+            texture:SetTexture(path)
+            if texture.Show then texture:Show() end
+        end)
+        if not ok and texture.Hide then texture:Hide() end
+    else
+        if texture.Hide then texture:Hide() end
+    end
+end
+
+local function SetClassIconTexture(texture, profile)
+    if not texture then return end
+    local token = (ns.Profile and ns.Profile.ClassToken and ns.Profile.ClassToken(profile)) or nil
+    local coords = token and _G.CLASS_ICON_TCOORDS and _G.CLASS_ICON_TCOORDS[token]
+    if coords then
+        local ok = pcall(function()
+            texture:SetTexture("Interface\\Glues\\CharacterCreate\\UI-CharacterCreate-Classes")
+            texture:SetTexCoord(coords[1], coords[2], coords[3], coords[4])
+            texture:Show()
+        end)
+        if not ok and texture.Hide then texture:Hide() end
+    else
+        if texture.Hide then texture:Hide() end
+    end
+end
+
 local function SetClassIcon(texture, profile)
     if not texture then return false end
     local token = (ns.Profile and ns.Profile.ClassToken and ns.Profile.ClassToken(profile)) or nil
@@ -319,8 +356,10 @@ local function RefreshDiscover()
     ShowCardModel(panel, currentCandidate)
     local front = panel.front or panel
     if p then
-        panel.title:SetText(string.format("%s  ·  %s %s", p.name or currentCandidate.name, L.LEVEL, tostring(p.level or "?")))
-        local details = { p.race, p.class, p.faction, p.zone }
+        panel.title:SetText(string.format("%s  · %s %s", p.name or currentCandidate.name, L.LEVEL, tostring(p.level or "?")))
+        if SetClassIconTexture then SetClassIconTexture(panel.classIcon, p) end
+        if SetFactionIcon then SetFactionIcon(panel.factionIcon, p.faction) end
+        local details = { p.race, p.zone }
         local detailLine = ""
         for _, part in ipairs(details) do
             if part and part ~= "" then
@@ -328,7 +367,7 @@ local function RefreshDiscover()
             end
         end
         if p.guild and p.guild ~= "" then
-            detailLine = detailLine .. "\n<" .. p.guild .. ">"
+            detailLine = detailLine == "" and ("<" .. p.guild .. ">") or (detailLine .. " · <" .. p.guild .. ">")
         end
         front._detailsText = detailLine
         front._lookingText = L.LOOKING_FOR .. ": " .. ((p.lookingFor and p.lookingFor ~= "") and p.lookingFor or "—")
@@ -336,6 +375,8 @@ local function RefreshDiscover()
         front._bioText = p.bio or ""
     else
         panel.title:SetText(currentCandidate.name)
+        if panel.classIcon and panel.classIcon.Hide then panel.classIcon:Hide() end
+        if panel.factionIcon and panel.factionIcon.Hide then panel.factionIcon:Hide() end
         front._detailsText = L.PROFILE_UNKNOWN_NOADDON or L.NAMEPLATE_HINT
         front._lookingText = ""
         front._interestsText = ""
@@ -354,19 +395,23 @@ local function RefreshDiscover()
             local np = nextC.profile
             ShowCardModel(s1, nextC)
             if np then
-                s1.title:SetText(string.format("%s  ·  %s %s", np.name or nextC.name, L.LEVEL, tostring(np.level or "?")))
-                local details = { np.race, np.class, np.faction }
+                s1.title:SetText(string.format("%s  · %s %s", np.name or nextC.name, L.LEVEL, tostring(np.level or "?")))
+                if SetClassIconTexture then SetClassIconTexture(s1.classIcon, np) end
+                if SetFactionIcon then SetFactionIcon(s1.factionIcon, np.faction) end
+                local details = { np.race, np.zone }
                 local line = ""
                 for _, part in ipairs(details) do
                     if part and part ~= "" then line = line == "" and part or (line .. " · " .. part) end
                 end
-                if np.guild and np.guild ~= "" then line = line .. "\n<" .. np.guild .. ">" end
+                if np.guild and np.guild ~= "" then line = line == "" and ("<" .. np.guild .. ">") or (line .. " · <" .. np.guild .. ">") end
                 s1._detailsText = line
                 s1._lookingText = L.LOOKING_FOR .. ": " .. ((np.lookingFor and np.lookingFor ~= "") and np.lookingFor or "—")
                 s1._interestsText = L.INTERESTS .. ": " .. ((np.interests and np.interests ~= "") and np.interests or "—")
                 s1._bioText = np.bio or ""
             else
                 s1.title:SetText(nextC.name)
+                if s1.classIcon and s1.classIcon.Hide then s1.classIcon:Hide() end
+                if s1.factionIcon and s1.factionIcon.Hide then s1.factionIcon:Hide() end
                 s1._detailsText = ""
                 s1._lookingText = ""
                 s1._interestsText = ""
@@ -377,6 +422,8 @@ local function RefreshDiscover()
         elseif s1 and s1.title then
             if s1.model then s1.model:Hide() end
             s1.modelKey = nil
+            if s1.classIcon and s1.classIcon.Hide then s1.classIcon:Hide() end
+            if s1.factionIcon and s1.factionIcon.Hide then s1.factionIcon:Hide() end
             s1.title:SetText("")
             s1._detailsText = ""
             s1._lookingText = ""
@@ -599,7 +646,7 @@ local function BuildUI()
 
     -- Next-candidate card behind: fully occluded by the front card until swipe/decision.
     local CARD_Y = -44
-    local CARD_H = 292
+    local CARD_H = 320
     local CARD_W = 300
     local PORTRAIT = 128
 
@@ -629,18 +676,17 @@ local function BuildUI()
 
     local function SetupCardContent(card)
         local portrait = card:CreateTexture(nil, "ARTWORK")
-        portrait:SetSize(136, 136)
-        portrait:SetPoint("TOP", 0, -10)
+        portrait:SetSize(128, 128)
+        portrait:SetPoint("TOP", 0, -8)
         portrait:Hide()
         card.model = portrait
 
         local modelBg = card:CreateTexture(nil, "BORDER")
-        modelBg:SetPoint("TOP", 0, -10)
-        modelBg:SetSize(136, 136)
+        modelBg:SetPoint("TOP", 0, -8)
+        modelBg:SetSize(128, 128)
         modelBg:SetColorTexture(0.08, 0.06, 0.12, 1)
         card.modelBg = modelBg
 
-        -- subtle portrait frame
         local portraitFrame = CreateFrame("Frame", nil, card, BackdropTemplateMixin and "BackdropTemplate" or nil)
         portraitFrame:SetPoint("TOPLEFT", modelBg, "TOPLEFT", -2, 2)
         portraitFrame:SetPoint("BOTTOMRIGHT", modelBg, "BOTTOMRIGHT", 2, -2)
@@ -656,29 +702,38 @@ local function BuildUI()
         end
 
         card.likeBadge = MakeText(card, "♥ " .. L.LIKE_BACK .. "!", 11, { 1, 0.55, 0.72, 1 })
-        card.likeBadge:SetPoint("TOP", 0, -(10 + 136 + 2))
+        card.likeBadge:SetPoint("TOP", 0, -(8 + 128 + 2))
         card.likeBadge:SetJustifyH("CENTER")
         card.likeBadge:Hide()
 
+        -- class + faction icons row (above name)
+        card.classIcon = card:CreateTexture(nil, "ARTWORK")
+        card.classIcon:SetSize(20, 20)
+        card.classIcon:SetPoint("TOP", -14, -(8 + 128 + 18))
+        card.classIcon:Hide()
+        card.factionIcon = card:CreateTexture(nil, "ARTWORK")
+        card.factionIcon:SetSize(20, 20)
+        card.factionIcon:SetPoint("TOP", 14, -(8 + 128 + 18))
+        card.factionIcon:Hide()
+
         card.title = MakeText(card, "", 16, { 1, 0.88, 0.45, 1 })
-        card.title:SetPoint("TOPLEFT", 10, -(10 + 136 + 16))
-        card.title:SetPoint("TOPRIGHT", -10, -(10 + 136 + 16))
+        card.title:SetPoint("TOPLEFT", 10, -(8 + 128 + 42))
+        card.title:SetPoint("TOPRIGHT", -10, -(8 + 128 + 42))
         card.title:SetJustifyH("CENTER")
 
         card.details = MakeText(card, "", 11, COLORS.muted)
-        card.details:SetPoint("TOPLEFT", 10, -(10 + 136 + 36))
-        card.details:SetPoint("TOPRIGHT", -10, -(10 + 136 + 36))
+        card.details:SetPoint("TOPLEFT", 10, -(8 + 128 + 62))
+        card.details:SetPoint("TOPRIGHT", -10, -(8 + 128 + 62))
         card.details:SetJustifyH("CENTER")
 
-        -- divider
         local divider = card:CreateTexture(nil, "ARTWORK")
-        divider:SetPoint("TOPLEFT", 18, -(10 + 136 + 56))
-        divider:SetPoint("TOPRIGHT", -18, -(10 + 136 + 56))
+        divider:SetPoint("TOPLEFT", 18, -(8 + 128 + 82))
+        divider:SetPoint("TOPRIGHT", -18, -(8 + 128 + 82))
         if divider.SetHeight then divider:SetHeight(1) end
         divider:SetColorTexture(0.85, 0.72, 0.25, 0.18)
         card.divider = divider
 
-        local scroll = MakeScrollArea(card, -(10 + 136 + 64), 8)
+        local scroll = MakeScrollArea(card, -(8 + 128 + 90), 8)
         card.scroll = scroll
         local child = scroll.child
 
@@ -699,7 +754,6 @@ local function BuildUI()
         card.bio:SetJustifyH("LEFT")
 
         card.LayoutText = function(self)
-            -- details is outside the scroll (meta line)
             if self.details then
                 self.details:SetText(self._detailsText or "")
             end
@@ -775,6 +829,8 @@ local function BuildUI()
     discover.scroll = card.scroll
     discover.card = card
     discover.front = card
+    discover.classIcon = card.classIcon
+    discover.factionIcon = card.factionIcon
 
     discover.swipeHint = MakeText(card, "", 16, COLORS.accent)
     discover.swipeHint:SetPoint("TOP", 0, -2)
@@ -884,12 +940,12 @@ local function BuildUI()
         if button == "LeftButton" then SwipeEnd(self) end
     end)
 
-    MakeFlatButton(discover, "X  " .. L.PASS, 120, 32, COLORS.pass, function()
+    MakeFlatButton(discover, "X", 120, 32, COLORS.pass, function()
         DoPass()
-    end):SetPoint("TOP", -66, -348)
-    MakeFlatButton(discover, "+  " .. L.LIKE, 120, 32, COLORS.like, function()
+    end):SetPoint("TOP", -66, -376)
+    MakeFlatButton(discover, "+", 120, 32, COLORS.like, function()
         DoLike()
-    end):SetPoint("TOP", 66, -348)
+    end):SetPoint("TOP", 66, -376)
 
     -- Likes tab (incoming likes stack here until returned or passed)
     local likes = MakePanel(content, 304, 390, { 0, 0, 0, 0 })
