@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.9.7] - 2026-12-29
+
+- Gesto de swipe en la tarjeta de Descubrir: arrastrar a la izquierda da Like, arrastrar a la derecha da Pasar (con umbral y retorno al centro si no se completa).
+- El modelo 3D de la tarjeta no captura el ratón, para que el gesto funcione sobre toda la tarjeta.
+
 ## [0.9.6] - 2026-12-29
 
 - Contenedor global de la UI más estrecho (360px) para simular una vista móvil, con layout interno ajustado (pestañas, tarjeta/stack/modelo, perfil y filas).

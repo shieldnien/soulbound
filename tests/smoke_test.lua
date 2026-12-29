@@ -17,6 +17,7 @@ local function newRegion()
     local r = {
         SetColorTexture = function() end,
         SetAllPoints = function() end,
+        ClearAllPoints = function() end,
         SetJustifyH = function() end,
         SetJustifyV = function() end,
         SetPoint = function() end,

@@ -254,6 +254,7 @@ local function RefreshDiscover()
     local p = currentCandidate.profile
     panel.empty:Hide()
     panel.card:Show()
+    if panel.ResetCardPosition then panel.ResetCardPosition() end
     if panel.stack then
         panel.stack[1]:SetShown(#candidateOrder >= 2)
         panel.stack[2]:SetShown(#candidateOrder >= 3)
@@ -513,6 +514,7 @@ local function BuildUI()
     model:SetSize(104, 196)
     model:SetPoint("TOPLEFT", 8, -10)
     if model.SetRotation then model:SetRotation(-0.35) end
+    if model.EnableMouse then model:EnableMouse(false) end
     model:Hide()
     discover.model = model
     local modelBg = card:CreateTexture(nil, "ARTWORK")
@@ -543,17 +545,82 @@ local function BuildUI()
     discover.bio:SetPoint("BOTTOMRIGHT", -14, 12)
     discover.card = card
 
-    MakeFlatButton(discover, L.LIKE, 120, 30, COLORS.like, function()
+    discover.swipeHint = MakeText(card, "", 16, COLORS.accent)
+    discover.swipeHint:SetPoint("TOP", 0, -8)
+    discover.swipeHint:SetJustifyH("CENTER")
+    discover.swipeHint:Hide()
+
+    local function ResetCardPosition()
+        if card.ClearAllPoints then card:ClearAllPoints() end
+        card:SetPoint("TOP", 0, -80)
+        if card.SetAlpha then card:SetAlpha(1) end
+        if discover.swipeHint then discover.swipeHint:Hide() end
+    end
+    discover.ResetCardPosition = ResetCardPosition
+
+    local function DoLike()
         if currentCandidate then
             ns.Comm.SendDecision(currentCandidate.name, "LIKE")
             RefreshDiscover()
         end
-    end):SetPoint("TOP", -66, -314)
-    MakeFlatButton(discover, L.PASS, 120, 30, COLORS.pass, function()
+    end
+    local function DoPass()
         if currentCandidate then
             ns.Comm.SendDecision(currentCandidate.name, "PASS")
             RefreshDiscover()
         end
+    end
+
+    -- Swipe gesture: drag card left = LIKE, right = PASS (as requested).
+    card:EnableMouse(true)
+    card:SetMovable(true)
+    card:RegisterForDrag("LeftButton")
+    card:SetScript("OnDragStart", function(self)
+        local startX = (type(GetCursorPosition) == "function" and GetCursorPosition()) or 0
+        local scale = (self.GetEffectiveScale and self:GetEffectiveScale()) or (UIParent and UIParent:GetEffectiveScale()) or 1
+        startX = startX / scale
+        self._swipeDX = 0
+        self:SetScript("OnUpdate", function()
+            local x = (type(GetCursorPosition) == "function" and GetCursorPosition()) or 0
+            local s = (self.GetEffectiveScale and self:GetEffectiveScale()) or (UIParent and UIParent:GetEffectiveScale()) or 1
+            local dx = (x / s) - startX
+            self._swipeDX = dx
+            if self.ClearAllPoints then self:ClearAllPoints() end
+            self:SetPoint("TOP", dx, -80)
+            local hint = discover.swipeHint
+            if hint then
+                if dx <= -40 then
+                    hint:SetText(L.LIKE)
+                    if hint.SetTextColor then hint:SetTextColor(0.72, 0.20, 0.36, 1) end
+                    hint:Show()
+                elseif dx >= 40 then
+                    hint:SetText(L.PASS)
+                    if hint.SetTextColor then hint:SetTextColor(0.78, 0.74, 0.68, 1) end
+                    hint:Show()
+                else
+                    hint:Hide()
+                end
+            end
+        end)
+    end)
+    card:SetScript("OnDragStop", function(self)
+        self:SetScript("OnUpdate", nil)
+        local dx = self._swipeDX or 0
+        self._swipeDX = 0
+        if dx <= -70 then
+            DoLike()
+        elseif dx >= 70 then
+            DoPass()
+        else
+            ResetCardPosition()
+        end
+    end)
+
+    MakeFlatButton(discover, L.LIKE, 120, 30, COLORS.like, function()
+        DoLike()
+    end):SetPoint("TOP", -66, -314)
+    MakeFlatButton(discover, L.PASS, 120, 30, COLORS.pass, function()
+        DoPass()
     end):SetPoint("TOP", 66, -314)
 
     -- Likes tab (incoming likes stack here until returned or passed)
