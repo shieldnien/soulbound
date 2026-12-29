@@ -20,9 +20,3 @@ T.assertEqual(inOrgrimmar.c.name, "Eva", "keeps entry-level zone")
 T.assertFalsy(inOrgrimmar.b, "drops other-zone profile")
 T.assertFalsy(inOrgrimmar.d, "drops zone-less profile")
 T.assertEqual(#Z.FilterByZone(candidates, ""), 0, "empty current zone yields none")
-
--- Beacon cadence
-T.assertTruthy(Z.ShouldBeacon("Ventormenta", "Forjaz", 1000, 900, 180), "zone change beacons")
-T.assertFalsy(Z.ShouldBeacon("Ventormenta", "Forjaz", 1005, 1000, 180), "anti zone-hop guard")
-T.assertFalsy(Z.ShouldBeacon("Forjaz", "Forjaz", 1100, 1000, 180), "respects interval")
-T.assertTruthy(Z.ShouldBeacon("Forjaz", "Forjaz", 1180, 1000, 180), "re-beacons after interval")

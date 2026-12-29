@@ -5,10 +5,9 @@ local Protocol = ns.Protocol
 local Matches = ns.Matches
 
 local DEFAULTS = {
-    version = 3,
+    version = 4,
     settings = {
-        shareProfile = true,  -- shared by default within the local zone; opt-out in /sb perfil
-        beaconInterval = 180, -- seconds between local zone beacons
+        shareProfile = true, -- opt-out, shared only privately one-to-one with nearby players
         debug = false,
         seenIntro = false,
     },
@@ -53,10 +52,6 @@ local function InitDatabase()
     for key, match in pairs(saved.matches or {}) do
         db.state.matches[key] = match
     end
-    -- v0.4 migration: sharing is now on by default (local zone only).
-    if (db.version or 0) < 3 then
-        db.settings.shareProfile = true
-    end
     db.version = DEFAULTS.version
     return db
 end
@@ -65,6 +60,9 @@ local db
 
 local callbacks = {
     OnCandidatesChanged = function()
+        ns.UI.Refresh()
+    end,
+    OnNearbyChanged = function()
         ns.UI.Refresh()
     end,
     OnMatch = function(name)
@@ -77,14 +75,6 @@ local callbacks = {
     end,
 }
 
-local function BeaconLabel(mode)
-    if mode == "channel" then return L.BEACON_CHANNEL
-    elseif mode == "say" then return L.BEACON_SAY
-    elseif mode == "restricted" then return L.BEACON_RESTRICTED
-    elseif mode == "unavailable" then return L.BEACON_OFF
-    else return L.BEACON_UNKNOWN end
-end
-
 local function HandleCommand(input)
     local args = {}
     for word in tostring(input or ""):gmatch("%S+") do
@@ -96,18 +86,14 @@ local function HandleCommand(input)
     if cmd == "" or cmd == "abrir" then
         ns.UI.Toggle()
     elseif cmd == "estado" or cmd == "status" then
-        local mode, detail = ns.Comm.GetBeaconStatus()
         local zone = ns.Comm.GetCurrentZone()
         local inZone = ns.Zone.FilterByZone(db.candidates, zone)
         local known = 0
         for _ in pairs(inZone) do known = known + 1 end
-        local nearby = 0
-        for _ in pairs(ns.Comm.NearbyPlayers()) do nearby = nearby + 1 end
         Print(string.format(L.STATUS,
             zone ~= "" and zone or L.STATUS_UNKNOWN,
             db.settings.shareProfile and L.PUBLIC or L.PRIVATE,
-            BeaconLabel(mode), detail ~= "" and detail or "-",
-            known, nearby, #Matches.GetMatches(db.state)))
+            #ns.Comm.GetNearby(), known, #Matches.GetMatches(db.state)))
     elseif cmd == "perfil" or cmd == "profile" then
         ns.UI.ShowProfile()
     elseif cmd == "matches" then
@@ -134,10 +120,6 @@ local function HandleCommand(input)
     elseif cmd == "debug" then
         db.settings.debug = not db.settings.debug
         Print("debug:", tostring(db.settings.debug))
-        if db.settings.debug then
-            local mode, detail = ns.Comm.GetBeaconStatus()
-            Print("beacon:", mode, detail)
-        end
     elseif cmd == "ayuda" or cmd == "help" then
         Print(L.HELP)
     else
@@ -158,14 +140,6 @@ eventFrame:SetScript("OnEvent", function(_, event, ...)
         db = InitDatabase()
         ns.Comm.Init(db, callbacks)
         ns.UI.Init(db)
-
-        if type(C_Timer) == "table" and type(C_Timer.NewTicker) == "function" then
-            C_Timer.NewTicker(db.settings.beaconInterval or 180, function()
-                if db.settings.shareProfile then
-                    ns.Comm.SendLocalHello(false)
-                end
-            end)
-        end
 
         if not db.settings.seenIntro then
             db.settings.seenIntro = true

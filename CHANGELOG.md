@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.5.0] - 2026-12-29
+
+- **Eliminadas todas las balizas y mensajes automáticos a canales**: no se envía nada a General, Comercio, `/say`, hermandad ni grupo; tampoco se lee el chat público.
+- **Descubrimiento por cercanía visual**: escaneo pasivo de nombreplacas, objetivo y ratón cada segundo; la pestaña principal pasa a llamarse *Cerca de ti*.
+- **Contacto privado explícito 1:1**: botón *Compartir con esta persona*; *Me gusta* envía un único susurro privado con tu perfil + like. Se ignoran perfiles/likes de no contactos y de otras zonas.
+- Filtro estricto por zona y limpieza de cercanía al cambiar de zona, sin emitir ningún paquete.
+
 ## [0.4.0] - 2026-12-29
 
 - El perfil local ahora **está activado por defecto** (opt-out): se comparte automáticamente solo dentro de tu zona actual, sin configuración previa.

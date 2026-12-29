@@ -1,7 +1,8 @@
 # Protocolo de comunicación
 
 Prefijo registrado: `Soulbound` (9 bytes ≤ 16).
-Longitud máxima: **255 bytes** (`C_ChatInfo.SendAddonMessage*`). Versión: `1`.
+Longitud máxima: **255 bytes**. Versión: `1`.
+**Único canal permitido: `WHISPER`** (privado, uno a uno). Nunca se envía ni se procesa nada en `CHANNEL`, `SAY`, `YELL`, `GUILD`, `PARTY`, `RAID`, `OFFICER` ni `INSTANCE_CHAT`.
 
 ## Formato
 
@@ -10,23 +11,22 @@ Longitud máxima: **255 bytes** (`C_ChatInfo.SendAddonMessage*`). Versión: `1`.
 ```
 
 - `version`: entero `1`; otras versiones se descartan.
-- `type`: `HELLO`, `PROFILE`, `LIKE`, `PASS`, `MATCH`.
+- `type`: `PROFILE`, `LIKE`, `PASS`, `MATCH` (y `HELLO` por compatibilidad de lectura; nunca se emite).
 - `sender`: `UnitName("player")` sanitizado.
-- `payload`: vacío salvo en `HELLO`/`PROFILE`, que llevan un perfil serializado.
+- `payload`: vacío salvo en `PROFILE`, que lleva un perfil serializado.
 
 Delimitadores (`|`, `~`, `;`), NUL y caracteres de control se convierten en espacios antes de enviar y al recibir.
 
 ## Tipos de mensaje
 
-| Tipo | Canal | Payload | Condición |
-| --- | --- | --- | --- |
-| `HELLO` | `CHANNEL` (General/Comercio de la zona) o `SAY` si hay soporte | Perfil serializado | Con *Compartir mi perfil* activo (por defecto) |
-| `PROFILE` | `WHISPER` (respuesta a `HELLO`) | Perfil serializado | Con *Compartir mi perfil* activo, máx. 1 respuesta por remitente cada 60 s |
-| `LIKE` | `WHISPER` | vacío | Hacia un perfil de la zona o tras like propio |
-| `PASS` | `WHISPER` | vacío | Hacia un perfil de la zona |
-| `MATCH` | `WHISPER` | vacío | Confirmación de match mutuo |
+| Tipo | Payload | Cuándo se envía |
+| --- | --- | --- |
+| `PROFILE` | Perfil serializado | Solo al pulsar *Compartir con esta persona* o *Me gusta*, o como respuesta privada (máx. 1 cada 60 s por persona) |
+| `LIKE` | vacío | Al pulsar *Me gusta* hacia alguien cercano; va precedido de `PROFILE` si el perfil está activo |
+| `PASS` | vacío | Al pulsar *Pasar* |
+| `MATCH` | vacío | Confirmación de match mutuo |
 
-`HELLO` y `PROFILE` van por `SendAddonMessageLogged` (texto de usuario, reportable); el resto por `SendAddonMessage`. **Nunca** se usan `GUILD`, `PARTY`, `RAID`, `INSTANCE_CHAT`, `OFFICER` ni canales personalizados.
+`PROFILE` va por `SendAddonMessageLogged` (texto de usuario, reportable); el resto por `SendAddonMessage`.
 
 ## Serialización de perfil
 
@@ -36,13 +36,13 @@ Diez campos separados por `~`:
 name~level~class~race~faction~zone~guild~lookingFor~interests~bio
 ```
 
-`zone` es obligatoria para el filtro local: se obtiene de `GetZoneText()` y debe coincidir exactamente (normalizando mayúsculas/espacios) con la zona del receptor para que el perfil se muestre.
+`zone` se obtiene de `GetZoneText()`. El receptor descarta cualquier perfil cuya zona no coincida con la suya (normalizando mayúsculas y espacios).
 
-Límites de campo: 40 caracteres (`bio`: 100). Si el mensaje supera 200 bytes de payload, se recorta `bio` primero para no pasar los 255 bytes del mensaje completo.
+Límites: 40 caracteres por campo (`bio`: 100). Si el payload supera 200 bytes, se recorta `bio` primero para no pasar los 255 bytes del mensaje completo.
 
-## Frecuencia y anti-spam
+## Reglas de contacto y anti-spam
 
-- **Baliza de zona**: cada `beaconInterval` (180 s por defecto) mientras el jugador esté en la misma zona con el perfil activo (por defecto); al cambiar de zona se permite una baliza inmediata con guardia mínima de 15 s entre cambios.
-- **Respuesta `PROFILE`**: ≤ 1 cada 60 s por remitente.
-- **Perfiles caducan al salir de la zona**: `Comm.OnZoneChanged` elimina del mazo todo perfil de otra zona.
-- **Sin escaneo de chat**: el addon no lee General, Trade ni ningún canal público.
+- **Cero emisiones automáticas**: no existen balizas, heartbeats ni `PING`.
+- **Solo contactos conocidos**: se ignoran `PROFILE`/`LIKE`/`MATCH` de jugadores que no estén en la lista de cercanía (nombreplacas/objetivo/ratón), no tengan un perfil en esta zona o a quienes no hayamos dado like antes.
+- **Respuesta limitada**: como máximo un `PROFILE` de respuesta cada 60 segundos por remitente, y solo si *Compartir mi perfil* está activo (por defecto).
+- **Caducidad de cercanía**: un jugador deja de contar como «cerca» 15 segundos después de dejar de verse; al cambiar de zona se limpian la lista y los perfiles de la zona anterior.

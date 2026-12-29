@@ -1,30 +1,24 @@
 # Hoja de ruta
 
-La v0.3.0 ya implementa el modelo elegido: **descubrimiento por zona local, sin spam ni búsquedas masivas**. Las siguientes decisiones dependen de lo que permita realmente la build de Forever del jugador (comprobar con `/sb estado` y `/sb debug`).
+La v0.5.0 fija el modelo acordado: **cercanía visual, cero anuncios en canales y contacto privado uno a uno**.
 
-## Paso 0 — Verificar la baliza en cliente real
+## Opción A — Pulir la experiencia de cercanía (recomendada)
 
-- Si `/sb estado` dice **Baliza local: canal local**, Forever permite `CHANNEL`: el descubrimiento por zona ya funciona tal cual.
-- Si dice **alcance /say**, solo se descubren jugadores a ~10 yardas (ideal para una capital concurrida, pero no toda Forjaz).
-- Si dice **restringida / desactivada**, el cliente bloquea los canales locales: hay que decidir el siguiente mecanismo sin romper la regla de "sin spam".
+- Mostrar más datos en la tarjeta de alguien cercano sin perfil (ej. nivel objetivo si se puede leer sin secretos, o indicador «a la vista / hace X s»).
+- Añadir botón en el minimapa, iconos de corazón/cruz, animación y sonido de match.
+- Ajustar el tiempo de caducidad de «cerca» y la frecuencia de escaneo según pruebas reales en Forjaz/Ventormenta.
+- Publicar `v0.6.0` en CurseForge / Wago.
 
-## Opción A — Confirmar y pulir la experiencia local (recomendada)
+## Opción B — Mejorar el descubrimiento pasivo
 
-- Mejorar la tarjeta con información de zona, iconos, animación y sonido de match.
-- Ajustar la cadencia y el radio según feedback real en Forjaz y Ventormenta.
-- Añadir botón en el minimapa y filtros ("busco grupo", "roleplay", nivel).
-- Publicar `v0.4.0` en CurseForge / Wago.
+- Ampliar fuentes pasivas sin enviar nada: eventos de combate/chat propios (`CHAT_MSG_SAY` sigue siendo lectura de chat público, descartada por decisión de diseño), o integración opcional con el objetivo del grupo.
+- Recordatorio automático en la UI si *Nombreplacas de jugadores amistosos* está desactivada (leyendo `C_CVar.GetCVar`), para que el usuario sepa por qué no ve a nadie.
 
-## Opción B — Si `CHANNEL` está bloqueado: descubrimiento por contacto visual
+## Opción C — Perfil más rico y filtros
 
-- Usar nombreplacas visibles (`C_NamePlate.GetNamePlates()`) para construir la lista de jugadores cercanos y permitir **enviar el perfil a una persona concreta** con un clic (un solo susurro, sin balizas).
-- Mantener el filtro por zona y el opt-in. Es 100% consent-based, pero requiere que el otro jugador esté a la vista.
+- Campos adicionales (nivel buscado, rol, horario, idioma), compatibilidad de intereses y filtros en la lista de cercanía.
+- Todo sigue siendo privado 1:1 y sin tocar canales.
 
-## Opción C — Canal comunitario opt-in estrictamente local
+## Descartado por ahora
 
-- Si en futuras versiones Forever habilita los mensajes de addon en canales personalizados, crear un canal por zona (ej. `Soulbound-Forjaz`) al que solo se une quien activa el perfil, con límite de jugadores y cadencia baja.
-- Requiere verificar límites de canales y evitar colisiones entre zonas.
-
-## Opción D — Backend / web (descartado por ahora)
-
-- Un servidor central permitiría matches por ciudad sin depender del canal de addons, pero introduces hosting, moderación y sincronización externa. Solo tiene sentido si las opciones locales no son viables en Forever.
+- `PING` masivos, difusión a hermandad/grupo, balizas en General/Comercio o `/say`, escaneo de chat público y backend central.

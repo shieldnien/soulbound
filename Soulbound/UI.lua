@@ -92,32 +92,41 @@ local function IsBlocked(key)
     return key and db.blocked[key]
 end
 
-local function BeaconLabel(mode)
-    if mode == "channel" then return L.BEACON_CHANNEL
-    elseif mode == "say" then return L.BEACON_SAY
-    elseif mode == "restricted" then return L.BEACON_RESTRICTED
-    elseif mode == "unavailable" then return L.BEACON_OFF
-    else return L.BEACON_UNKNOWN end
-end
-
 local function BuildCandidateOrder()
     local me = Protocol.NormalizeName((type(UnitName) == "function") and UnitName("player") or "")
-    local nearby = ns.Comm.NearbyPlayers()
+    local nearby = ns.Comm.GetNearby()
     local zoneCandidates = ns.Zone.FilterByZone(db.candidates, ns.Comm.GetCurrentZone())
     local list = {}
-    for key, entry in pairs(zoneCandidates) do
-        if not IsBlocked(key) and key ~= me
-            and not Matches.IsMatched(db.state, entry.name)
-            and not Matches.GetDecision(db.state, entry.name) then
-            list[#list + 1] = { key = key, entry = entry, nearby = nearby[key] ~= nil }
-        end
+    local seen = {}
+
+    local function Add(key, name, profile, lastSeen, isNearby)
+        if seen[key] or IsBlocked(key) or key == me then return end
+        if Matches.IsMatched(db.state, name) or Matches.GetDecision(db.state, name) then return end
+        seen[key] = true
+        list[#list + 1] = {
+            key = key,
+            name = name,
+            profile = profile,
+            lastSeen = lastSeen or 0,
+            nearby = isNearby,
+        }
     end
+
+    for _, entry in ipairs(nearby) do
+        local candidate = zoneCandidates[entry.key]
+        Add(entry.key, entry.name, candidate and candidate.profile, candidate and candidate.lastSeen, true)
+    end
+    for key, entry in pairs(zoneCandidates) do
+        Add(key, entry.name, entry.profile, entry.lastSeen, ns.Comm.IsNearby(entry.name))
+    end
+
     table.sort(list, function(a, b)
+        local ap = a.profile ~= nil
+        local bp = b.profile ~= nil
         if a.nearby ~= b.nearby then return a.nearby end
-        if a.entry.lastSeen ~= b.entry.lastSeen then
-            return a.entry.lastSeen > b.entry.lastSeen
-        end
-        return a.entry.name < b.entry.name
+        if ap ~= bp then return ap end
+        if a.lastSeen ~= b.lastSeen then return a.lastSeen > b.lastSeen end
+        return a.name < b.name
     end)
     candidateOrder = list
 end
@@ -126,13 +135,10 @@ local function RefreshDiscover()
     BuildCandidateOrder()
     local panel = panels.discover
 
-    local nearby = ns.Comm.NearbyPlayers()
-    local nearbyCount = 0
-    for _ in pairs(nearby) do nearbyCount = nearbyCount + 1 end
-    local mode = ns.Comm.GetBeaconStatus()
+    local nearby = ns.Comm.GetNearby()
     local zone = ns.Comm.GetCurrentZone()
     panel.status:SetText(string.format(L.ZONE_STATUS,
-        zone ~= "" and zone or "-", BeaconLabel(mode), nearbyCount))
+        zone ~= "" and zone or "-", #nearby))
 
     if #candidateOrder == 0 then
         currentCandidate = nil
@@ -142,27 +148,33 @@ local function RefreshDiscover()
     end
 
     currentCandidate = candidateOrder[1]
-    local p = currentCandidate.entry.profile or {}
+    local p = currentCandidate.profile
     panel.empty:Hide()
     panel.card:Show()
 
-    local level = p.level and tostring(p.level) or "?"
-    local title = string.format("%s  ·  %s %d", p.name or "?", L.LEVEL, level)
-    panel.title:SetText(title)
-    local details = { p.race, p.class, p.faction, p.zone }
-    local detailLine = ""
-    for _, part in ipairs(details) do
-        if part and part ~= "" then
-            detailLine = detailLine == "" and part or (detailLine .. " · " .. part)
+    if p then
+        panel.title:SetText(string.format("%s  ·  %s %s", p.name or currentCandidate.name, L.LEVEL, tostring(p.level or "?")))
+        local details = { p.race, p.class, p.faction, p.zone }
+        local detailLine = ""
+        for _, part in ipairs(details) do
+            if part and part ~= "" then
+                detailLine = detailLine == "" and part or (detailLine .. " · " .. part)
+            end
         end
+        if p.guild and p.guild ~= "" then
+            detailLine = detailLine .. "\n<" .. p.guild .. ">"
+        end
+        panel.details:SetText(detailLine)
+        panel.looking:SetText(L.LOOKING_FOR .. ": " .. ((p.lookingFor ~= "") and p.lookingFor or "—"))
+        panel.interests:SetText(L.INTERESTS .. ": " .. ((p.interests ~= "") and p.interests or "—"))
+        panel.bio:SetText(p.bio or "")
+    else
+        panel.title:SetText(string.format(L.PROFILE_UNKNOWN, currentCandidate.name))
+        panel.details:SetText("")
+        panel.looking:SetText("")
+        panel.interests:SetText(L.NAMEPLATE_HINT)
+        panel.bio:SetText("")
     end
-    if p.guild and p.guild ~= "" then
-        detailLine = detailLine .. "\n<" .. p.guild .. ">"
-    end
-    panel.details:SetText(detailLine)
-    panel.looking:SetText(L.LOOKING_FOR .. ": " .. ((p.lookingFor ~= "") and p.lookingFor or "—"))
-    panel.interests:SetText(L.INTERESTS .. ": " .. ((p.interests ~= "") and p.interests or "—"))
-    panel.bio:SetText(p.bio or "")
 end
 
 local function RefreshMatches()
@@ -234,7 +246,6 @@ local function BuildUI()
 
     local title = MakeText(mainFrame, L.ADDON_TITLE, 18, COLORS.accent)
     title:SetPoint("TOPLEFT", 18, -14)
-
     MakeButton(mainFrame, "X", 24, 24, COLORS.pass, function() mainFrame:Hide() end):SetPoint("TOPRIGHT", -12, -10)
 
     local tabs = {
@@ -266,7 +277,7 @@ local function BuildUI()
     discover.empty:SetPoint("TOPRIGHT", -20, -60)
     discover.empty:SetJustifyH("CENTER")
 
-    local card = MakePanel(discover, 320, 248, COLORS.panel)
+    local card = MakePanel(discover, 320, 216, COLORS.panel)
     card:SetPoint("TOPLEFT", 12, -34)
     discover.title = MakeText(card, "", 16, COLORS.accent)
     discover.title:SetPoint("TOPLEFT", 16, -14)
@@ -275,35 +286,43 @@ local function BuildUI()
     discover.details:SetPoint("TOPLEFT", 16, -42)
     discover.details:SetPoint("TOPRIGHT", -16, -42)
     discover.looking = MakeText(card, "", 13, { 1, 1, 1, 1 })
-    discover.looking:SetPoint("TOPLEFT", 16, -94)
-    discover.looking:SetPoint("TOPRIGHT", -16, -94)
+    discover.looking:SetPoint("TOPLEFT", 16, -88)
+    discover.looking:SetPoint("TOPRIGHT", -16, -88)
     discover.interests = MakeText(card, "", 13, { 1, 1, 1, 1 })
-    discover.interests:SetPoint("TOPLEFT", 16, -122)
-    discover.interests:SetPoint("TOPRIGHT", -16, -122)
+    discover.interests:SetPoint("TOPLEFT", 16, -116)
+    discover.interests:SetPoint("TOPRIGHT", -16, -116)
     discover.bio = MakeText(card, "", 13, { 0.9, 0.88, 0.92, 1 })
-    discover.bio:SetPoint("TOPLEFT", 16, -154)
+    discover.bio:SetPoint("TOPLEFT", 16, -146)
     discover.bio:SetPoint("BOTTOMRIGHT", -16, 12)
     discover.card = card
 
-    MakeButton(discover, L.LIKE, 100, 32, COLORS.like, function()
+    MakeButton(discover, L.LIKE, 100, 30, COLORS.like, function()
         if currentCandidate then
-            ns.Comm.SendDecision(currentCandidate.entry.name, "LIKE")
+            ns.Comm.SendDecision(currentCandidate.name, "LIKE")
             RefreshDiscover()
         end
-    end):SetPoint("TOPLEFT", 70, -296)
-    MakeButton(discover, L.PASS, 100, 32, COLORS.pass, function()
+    end):SetPoint("TOPLEFT", 70, -264)
+    MakeButton(discover, L.PASS, 100, 30, COLORS.pass, function()
         if currentCandidate then
-            ns.Comm.SendDecision(currentCandidate.entry.name, "PASS")
+            ns.Comm.SendDecision(currentCandidate.name, "PASS")
             RefreshDiscover()
         end
-    end):SetPoint("TOPLEFT", 184, -296)
+    end):SetPoint("TOPLEFT", 184, -264)
+    MakeButton(discover, L.SEND_PROFILE, 224, 26, COLORS.accent, function()
+        if currentCandidate then
+            local ok = ns.Comm.SendProfile(currentCandidate.name)
+            if ok then
+                print("|cffFF6B9DSoulbound:|r", string.format(L.PROFILE_SENT, currentCandidate.name))
+            end
+        end
+    end):SetPoint("TOPLEFT", 60, -304)
     MakeButton(discover, L.BLOCK, 80, 22, { 0.24, 0.10, 0.12, 1 }, function()
         if currentCandidate then
             db.blocked[currentCandidate.key] = true
-            print("|cffFF6B9DSoulbound:|r", string.format(L.BLOCKED, currentCandidate.entry.name))
+            print("|cffFF6B9DSoulbound:|r", string.format(L.BLOCKED, currentCandidate.name))
             RefreshDiscover()
         end
-    end):SetPoint("TOPLEFT", 132, -344)
+    end):SetPoint("TOPLEFT", 132, -336)
     panels.discover = discover
 
     -- Matches tab
@@ -321,13 +340,9 @@ local function BuildUI()
     profile:SetAllPoints()
     profile.toggle = MakeButton(profile, "", 320, 28, COLORS.panel, function()
         db.settings.shareProfile = not db.settings.shareProfile
+        print("|cffFF6B9DSoulbound:|r",
+            db.settings.shareProfile and L.PROFILE_ENABLED or L.PROFILE_DISABLED)
         RefreshProfile()
-        if db.settings.shareProfile then
-            print("|cffFF6B9DSoulbound:|r", L.PROFILE_ENABLED)
-            ns.Comm.SendLocalHello(true)
-        else
-            print("|cffFF6B9DSoulbound:|r", L.PROFILE_DISABLED)
-        end
     end)
     profile.toggle.label:SetJustifyH("LEFT")
     profile.toggle:SetPoint("TOPLEFT", 12, -12)
@@ -344,7 +359,6 @@ local function BuildUI()
         db.profile.interests = Protocol.Sanitize(profile.interests:GetText(), 40)
         db.profile.bio = Protocol.Sanitize(profile.bio:GetText(), 100)
         print("|cffFF6B9DSoulbound:|r", L.PROFILE_SAVED)
-        ns.Comm.SendLocalHello(true)
     end):SetPoint("TOPLEFT", 12, -260)
     panels.profile = profile
 

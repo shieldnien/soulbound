@@ -27,16 +27,5 @@ function Zone.FilterByZone(candidates, currentZone)
     return result
 end
 
--- True when the player changed zone (with a small anti-hop guard) or enough time passed.
-function Zone.ShouldBeacon(oldZone, newZone, now, lastBeacon, interval)
-    if not Zone.Matches(oldZone, newZone) then
-        if (now - (lastBeacon or 0)) >= 15 then
-            return true
-        end
-        return false
-    end
-    return (now - (lastBeacon or 0)) >= (interval or 180)
-end
-
 if ns then ns.Zone = Zone end
 return Zone

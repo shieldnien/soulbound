@@ -1,22 +1,22 @@
 # Soulbound 💗
 
-Addon de **WoW Forever 1.60.1** (Interface `16001`) para conocer gente **de tu misma zona local** con mecánica tipo *Tinder*: estás en Forjaz, descubres gente en Forjaz; estás en Ventormenta, descubres gente en Ventormenta. Das **Me gusta** o **Pasas**, y cuando ambos se gustan se genera un **match** con susurro directo.
+Addon de **WoW Forever 1.60.1** (Interface `16001`) para conocer gente **que tienes cerca** con mecánica tipo *Tinder*: estás en Forjaz y ves a la gente de tu zona con la que te cruzas; das **Me gusta** o **Pasas**, y si ambos se gustan se genera un **match** con susurro directo.
 
-> **Diseño sin spam:** nada de `PING` masivos, nada de difusión a hermandad/grupo, nada de leer el chat público. Solo una baliza silenciosa limitada a tu zona, y susurros privados uno a uno.
+> **Cero anuncios:** el addon **no envía nada** a General, Comercio, `/say`, hermandad ni grupo, y tampoco lee el chat público. Detecta pasivamente quién tienes cerca (nombreplacas, objetivo y ratón) y solo habla **en privado, uno a uno, cuando tú pulsas un botón**.
 
-## Qué incluye esta base (v0.4.0)
+## Qué incluye (v0.5.0)
 
-- **Descubrimiento por cercanía**:
-  - Baliza `HELLO` silenciosa en los canales locales integrados de tu zona (General / Comercio) y, si el cliente no lo permite, respaldo por alcance `/say` (~10 yardas). Se detecta en tiempo de ejecución y se muestra en `/sb estado`.
-  - **Filtro estricto por zona**: los perfiles de otras zonas nunca entran al mazo y se limpian automáticamente al cambiar de zona.
-  - **Cercanía pasiva**: los jugadores con nombreplaca visible cerca de ti se cuentan y priorizan en el mazo sin enviar ningún mensaje.
-- **Perfil activo por defecto, opt-out**: al instalarse comparte automáticamente solo tus datos públicos de personaje (nombre, nivel, raza, clase, facción, zona y hermandad) dentro de tu zona; bio, intereses y "busco" empiezan vacíos y los editas tú. Puedes desactivarlo en cualquier momento desde *Mi perfil*.
-- **Tarjetas y matches**: *Me gusta / Pasar / Bloquear*, lista de matches con botón *Susurrar* y detección de like mutuo.
-- **Pruebas unitarias** en Lua puro (`Protocol`, `Matches`, `Zone`) sin abrir el juego, empaquetado y CI con Release automático.
+- **Descubrimiento por cercanía visual, sin mensajes automáticos**:
+  - Escanea cada segundo las nombreplacas visibles, tu objetivo y el ratón para construir la lista «Cerca de ti». No emite ningún paquete mientras observas.
+  - **Filtro estricto por zona** (`Zone.lua`): los perfiles de otras zonas se descartan y se limpian al cambiar de zona.
+  - Si aún no has intercambiado datos con alguien cercano, su tarjeta muestra solo el nombre y el botón **«Compartir con esta persona»**.
+- **Perfil activo por defecto (opt-out)**: al pulsar *Compartir con esta persona* o *Me gusta* se envía **un único susurro privado** con tu perfil; la otra persona responde en privado si quiere (o si tiene el perfil activo). Puedes desactivarlo en *Mi perfil*.
+- **Tarjetas y matches**: *Me gusta / Pasar / Bloquear*, lista de matches con *Susurrar* y detección de like mutuo por susurros privados.
+- **Pruebas unitarias** en Lua puro (`Protocol`, `Matches`, `Zone`), empaquetado y CI con Release automático.
 
 ## Instalación en WoW Forever
 
-1. Descarga `Soulbound-0.4.0.zip` desde [Releases](../../releases) (o genera tu zip con `./scripts/package.sh`).
+1. Descarga `Soulbound-0.5.0.zip` desde [Releases](../../releases) (o genera tu zip con `./scripts/package.sh`).
 2. Extrae la carpeta `Soulbound` (la que contiene `Soulbound.toc`) en:
 
    ```
@@ -24,31 +24,37 @@ Addon de **WoW Forever 1.60.1** (Interface `16001`) para conocer gente **de tu m
    ```
 
 3. Activa Soulbound en **AddOns** en la pantalla de personaje y entra al juego.
-4. Abre `/sb` y, si quieres, edita tu bio/intereses en **Mi perfil** o desactiva *Compartir mi perfil*. Por defecto ya estás visible para tu zona local.
+4. Abre `/sb`. Si no aparece nadie en «Cerca de ti», activa **Nombreplacas de jugadores amistosos** en *Interfaz → Combate*.
 
 > WoW Forever usa `_forever_`, **no** `_retail_` ni `_classic_`. El addon declara `## Interface: 16001` y `## AllowLoadGameType: forever`.
+
+## Cómo se conocen dos jugadores
+
+1. Ambos tienen Soulbound instalado y están físicamente cerca en la misma zona.
+2. Uno ve al otro en «Cerca de ti» y pulsa **«Compartir con esta persona»** o **«Me gusta»** → se envía **un solo susurro privado** (`WHISPER`) con su perfil (y el like, si aplica).
+3. El receptor ve la tarjeta y, con el perfil activo, responde en privado con el suyo (máx. 1 vez por minuto por persona).
+4. Si ambos se dan like, aparecen en **Matches** y pueden susurrarse con un clic.
 
 ## Comandos
 
 | Comando | Acción |
 | --- | --- |
 | `/sb`, `/soulbound` | Abre/cierra la ventana |
-| `/sb estado` | Muestra zona, visibilidad, estado de la baliza local, perfiles en zona, cerca y matches |
-| `/sb perfil` | Abre la pestaña de perfil y privacidad |
+| `/sb estado` | Muestra zona, perfil, gente cerca, perfiles recibidos y matches |
+| `/sb perfil` | Abre la pestaña de perfil y el interruptor de privacidad |
 | `/sb matches` | Abre la lista de matches |
-| `/sb like <jugador>` | Envía un like privado por susurro |
+| `/sb like <jugador>` | Envía un like privado (y tu perfil) por susurro |
 | `/sb pasar <jugador>` | Envía un pase privado |
 | `/sb limpiar` | Borra el historial local de decisiones y matches |
-| `/sb debug` | Muestra el código devuelto por la baliza local |
+| `/sb debug` | Activa mensajes de depuración |
 | `/sb ayuda` | Lista de comandos |
 
 ## Privacidad y límites
 
-- El perfil empieza **activado**, pero solo se anuncia en tu zona local (nunca a hermandad, grupo ni otras zonas). Si prefieres no aparecer, desactívalo en `/sb perfil`.
-- Se ignoran los likes que no vengan de un perfil de tu zona o de alguien a quien ya hayas dado like.
-- La comunicación usa `C_ChatInfo.SendAddonMessage*` (≤ 255 bytes, ~10 mensajes/s por prefijo). Las cuentas de prueba/veterano de Forever no pueden enviar mensajes de addon.
-- **Sin servidor ni HTTP**: para ver tarjetas necesitas otra persona en la misma zona que también tenga Soulbound y no haya desactivado el perfil. Si nadie lo tiene, `/sb estado` te lo indica claramente.
-- Nada se envía a servidores externos; todo se guarda en `SoulboundDB` (SavedVariables locales).
+- **Ningún mensaje automático a canales ni a desconocidos**: la única salida de red son susurros privados iniciados por ti o respuestas uno a uno a alguien con quien ya tuviste contacto.
+- Se ignoran perfiles y likes de jugadores que no estén cerca ni hayan interactuado contigo, y cualquier perfil de otra zona.
+- Comunicación vía `C_ChatInfo.SendAddonMessage*` (≤ 255 bytes, ~10 mensajes/s por prefijo). Las cuentas de prueba/veterano de Forever no pueden enviar mensajes de addon.
+- **Sin servidor ni HTTP**: todo se guarda en `SoulboundDB` (SavedVariables locales).
 
 ## Estructura
 
@@ -58,9 +64,9 @@ Soulbound/
 ├── Locale.lua        # Textos esES / enUS
 ├── Protocol.lua      # Codificación y serialización (Lua puro)
 ├── Matches.lua       # Máquina de estados de likes y matches (Lua puro)
-├── Zone.lua          # Filtro local y cadencia de baliza (Lua puro)
+├── Zone.lua          # Normalización y filtro por zona (Lua puro)
 ├── Profile.lua       # Datos del personaje + GetZoneText
-├── Comm.lua          # Baliza de zona, recibos, nombreplacas, privacidad
+├── Comm.lua          # Escaneo pasivo de cercanía y susurros privados
 ├── UI.lua            # Ventana, pestañas y tarjetas
 └── Core.lua          # SavedVariables, eventos y comandos
 docs/                 # Arquitectura, protocolo, hoja de ruta y desarrollo
