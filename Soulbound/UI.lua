@@ -317,6 +317,7 @@ local function RefreshDiscover()
 
     panel.likeBadge:SetShown(Matches.HasIncomingLike(db.state, currentCandidate.name))
     ShowCardModel(panel, currentCandidate)
+    local front = panel.front or panel
     if p then
         panel.title:SetText(string.format("%s  ·  %s %s", p.name or currentCandidate.name, L.LEVEL, tostring(p.level or "?")))
         local details = { p.race, p.class, p.faction, p.zone }
@@ -329,16 +330,60 @@ local function RefreshDiscover()
         if p.guild and p.guild ~= "" then
             detailLine = detailLine .. "\n<" .. p.guild .. ">"
         end
-        panel.details:SetText(detailLine)
-        panel.looking:SetText(L.LOOKING_FOR .. ": " .. ((p.lookingFor ~= "") and p.lookingFor or "—"))
-        panel.interests:SetText(L.INTERESTS .. ": " .. ((p.interests ~= "") and p.interests or "—"))
-        panel.bio:SetText(p.bio or "")
+        front._detailsText = detailLine
+        front._lookingText = L.LOOKING_FOR .. ": " .. ((p.lookingFor and p.lookingFor ~= "") and p.lookingFor or "—")
+        front._interestsText = L.INTERESTS .. ": " .. ((p.interests and p.interests ~= "") and p.interests or "—")
+        front._bioText = p.bio or ""
     else
         panel.title:SetText(currentCandidate.name)
-        panel.details:SetText(L.PROFILE_UNKNOWN_NOADDON or L.NAMEPLATE_HINT)
-        panel.looking:SetText("")
-        panel.interests:SetText("")
-        panel.bio:SetText(L.NAMEPLATE_HINT)
+        front._detailsText = L.PROFILE_UNKNOWN_NOADDON or L.NAMEPLATE_HINT
+        front._lookingText = ""
+        front._interestsText = ""
+        front._bioText = L.NAMEPLATE_HINT
+    end
+    if front.LayoutText then front:LayoutText() end
+    if panel.scroll and panel.scroll.Reset then panel.scroll:Reset() end
+
+    if panel.stack then
+        local hasNext = #candidateOrder >= 2
+        panel.stack[1]:SetShown(hasNext)
+        panel.stack[2]:SetShown(#candidateOrder >= 3)
+        local s1 = panel.stack[1]
+        if hasNext and s1 and s1.title then
+            local nextC = candidateOrder[2]
+            local np = nextC.profile
+            ShowCardModel(s1, nextC)
+            if np then
+                s1.title:SetText(string.format("%s  ·  %s %s", np.name or nextC.name, L.LEVEL, tostring(np.level or "?")))
+                local details = { np.race, np.class, np.faction }
+                local line = ""
+                for _, part in ipairs(details) do
+                    if part and part ~= "" then line = line == "" and part or (line .. " · " .. part) end
+                end
+                if np.guild and np.guild ~= "" then line = line .. "\n<" .. np.guild .. ">" end
+                s1._detailsText = line
+                s1._lookingText = L.LOOKING_FOR .. ": " .. ((np.lookingFor and np.lookingFor ~= "") and np.lookingFor or "—")
+                s1._interestsText = L.INTERESTS .. ": " .. ((np.interests and np.interests ~= "") and np.interests or "—")
+                s1._bioText = np.bio or ""
+            else
+                s1.title:SetText(nextC.name)
+                s1._detailsText = ""
+                s1._lookingText = ""
+                s1._interestsText = ""
+                s1._bioText = ""
+            end
+            if s1.LayoutText then s1:LayoutText() end
+            if s1.scroll and s1.scroll.Reset then s1.scroll:Reset() end
+        elseif s1 and s1.title then
+            if s1.model then s1.model:Hide() end
+            s1.modelKey = nil
+            s1.title:SetText("")
+            s1._detailsText = ""
+            s1._lookingText = ""
+            s1._interestsText = ""
+            s1._bioText = ""
+            if s1.LayoutText then s1:LayoutText() end
+        end
     end
 end
 
@@ -553,94 +598,157 @@ local function BuildUI()
     discover.empty:SetJustifyV("MIDDLE")
 
     -- Next-candidate card behind: fully occluded by the front card until swipe/decision.
+    local CARD_Y = -44
+    local CARD_H = 292
+    local CARD_W = 300
+    local PORTRAIT = 128
+
+    local function MakeScrollArea(parent, top, bottom)
+        local scroll = CreateFrame("ScrollFrame", nil, parent)
+        scroll:SetPoint("TOPLEFT", 10, top)
+        scroll:SetPoint("BOTTOMRIGHT", -10, bottom)
+        local child = CreateFrame("Frame", nil, scroll)
+        local w = (parent.GetWidth and parent:GetWidth()) or CARD_W
+        if child.SetSize then child:SetSize(w - 20, 200) end
+        if scroll.SetScrollChild then scroll:SetScrollChild(child) end
+        if scroll.EnableMouseWheel then scroll:EnableMouseWheel(true) end
+        scroll:SetScript("OnMouseWheel", function(self, delta)
+            local cur = (self.GetVerticalScroll and self:GetVerticalScroll()) or 0
+            local maxH = math.max(0, ((child.GetHeight and child:GetHeight()) or 0) - ((self.GetHeight and self:GetHeight()) or 0))
+            local next = cur - (delta * 24)
+            if next < 0 then next = 0 end
+            if next > maxH then next = maxH end
+            if self.SetVerticalScroll then self:SetVerticalScroll(next) end
+        end)
+        scroll.child = child
+        scroll.Reset = function(self)
+            if self.SetVerticalScroll then self:SetVerticalScroll(0) end
+        end
+        return scroll
+    end
+
+    local function SetupCardContent(card)
+        local portrait = card:CreateTexture(nil, "ARTWORK")
+        portrait:SetSize(PORTRAIT, PORTRAIT)
+        portrait:SetPoint("TOP", 0, -8)
+        portrait:Hide()
+        card.model = portrait
+
+        local modelBg = card:CreateTexture(nil, "BORDER")
+        modelBg:SetPoint("TOP", 0, -8)
+        modelBg:SetSize(PORTRAIT, PORTRAIT)
+        modelBg:SetColorTexture(0.08, 0.06, 0.12, 0.9)
+        card.modelBg = modelBg
+
+        card.title = MakeText(card, "", 15, COLORS.accent)
+        card.title:SetPoint("TOPLEFT", 10, -(8 + PORTRAIT + 8))
+        card.title:SetPoint("TOPRIGHT", -10, -(8 + PORTRAIT + 8))
+        card.title:SetJustifyH("CENTER")
+
+        card.likeBadge = MakeText(card, L.LIKE_BACK .. "!", 11, COLORS.accent)
+        card.likeBadge:SetPoint("TOP", 0, -(8 + PORTRAIT + 28))
+        card.likeBadge:SetJustifyH("CENTER")
+        card.likeBadge:Hide()
+
+        local scroll = MakeScrollArea(card, -(8 + PORTRAIT + 44), 8)
+        card.scroll = scroll
+        local child = scroll.child
+
+        card.details = MakeText(child, "", 12, COLORS.muted)
+        card.details:SetPoint("TOPLEFT", 0, 0)
+        card.details:SetPoint("TOPRIGHT", 0, 0)
+        card.details:SetJustifyH("CENTER")
+
+        card.looking = MakeText(child, "", 12, { 1, 1, 1, 1 })
+        card.looking:SetPoint("TOPLEFT", 0, -34)
+        card.looking:SetPoint("TOPRIGHT", 0, -34)
+        card.looking:SetJustifyH("CENTER")
+
+        card.interests = MakeText(child, "", 12, { 1, 1, 1, 1 })
+        card.interests:SetPoint("TOPLEFT", 0, -68)
+        card.interests:SetPoint("TOPRIGHT", 0, -68)
+        card.interests:SetJustifyH("CENTER")
+
+        card.bio = MakeText(child, "", 12, { 0.9, 0.88, 0.92, 1 })
+        card.bio:SetPoint("TOPLEFT", 0, -102)
+        card.bio:SetPoint("TOPRIGHT", 0, -102)
+        card.bio:SetJustifyH("CENTER")
+
+        card.LayoutText = function(self)
+            local y = 0
+            local function place(fs, text)
+                fs:SetText(text or "")
+                local h = 0
+                if fs.GetStringHeight then
+                    pcall(function() h = fs:GetStringHeight() or 0 end)
+                end
+                if h < 14 then h = 14 end
+                if text and text ~= "" then
+                    fs:ClearAllPoints()
+                    fs:SetPoint("TOPLEFT", 0, -y)
+                    fs:SetPoint("TOPRIGHT", 0, -y)
+                    fs:Show()
+                    y = y + h + 8
+                else
+                    fs:Hide()
+                end
+            end
+            place(self.details, self._detailsText)
+            place(self.looking, self._lookingText)
+            place(self.interests, self._interestsText)
+            place(self.bio, self._bioText)
+            if y < 1 then y = 1 end
+            if self.scroll and self.scroll.child and self.scroll.child.SetHeight then
+                self.scroll.child:SetHeight(y + 8)
+            end
+            if self.scroll and self.scroll.Reset then self.scroll:Reset() end
+        end
+    end
+
     discover.stack = {}
-    local stack2 = MakePanel(discover, 300, 216, { 0.10, 0.09, 0.12, 1 })
-    stack2:SetPoint("TOP", 0, -80)
+    local stack2 = MakePanel(discover, CARD_W, CARD_H, { 0.10, 0.09, 0.12, 1 })
+    stack2:SetPoint("TOP", 0, CARD_Y)
     if stack2.SetAlpha then stack2:SetAlpha(1) end
 
-    local stack1 = MakePanel(discover, 300, 216, { 0.10, 0.09, 0.12, 1 })
-    stack1:SetPoint("TOP", 0, -80)
+    local stack1 = MakePanel(discover, CARD_W, CARD_H, { 0.10, 0.09, 0.12, 1 })
+    stack1:SetPoint("TOP", 0, CARD_Y)
     if stack1.SetAlpha then stack1:SetAlpha(1) end
-    local s1Portrait = stack1:CreateTexture(nil, "ARTWORK")
-    s1Portrait:SetSize(104, 104)
-    s1Portrait:SetPoint("TOPLEFT", 8, -10)
-    s1Portrait:Hide()
-    stack1.model = s1Portrait
-    local s1ModelBg = stack1:CreateTexture(nil, "BORDER")
-    s1ModelBg:SetPoint("TOPLEFT", 8, -10)
-    s1ModelBg:SetSize(104, 104)
-    s1ModelBg:SetColorTexture(0.08, 0.06, 0.12, 0.9)
-    stack1.modelBg = s1ModelBg
-    local s1TextLeft = 122
-    stack1.title = MakeText(stack1, "", 16, COLORS.accent)
-    stack1.title:SetPoint("TOPLEFT", s1TextLeft, -14)
-    stack1.title:SetPoint("TOPRIGHT", -14, -14)
-    stack1.details = MakeText(stack1, "", 12, COLORS.muted)
-    stack1.details:SetPoint("TOPLEFT", s1TextLeft, -54)
-    stack1.details:SetPoint("TOPRIGHT", -14, -54)
-    stack1.looking = MakeText(stack1, "", 12, { 1, 1, 1, 1 })
-    stack1.looking:SetPoint("TOPLEFT", s1TextLeft, -98)
-    stack1.looking:SetPoint("TOPRIGHT", -14, -98)
-    stack1.interests = MakeText(stack1, "", 12, { 1, 1, 1, 1 })
-    stack1.interests:SetPoint("TOPLEFT", s1TextLeft, -128)
-    stack1.interests:SetPoint("TOPRIGHT", -14, -128)
-    stack1.bio = MakeText(stack1, "", 12, { 0.9, 0.88, 0.92, 1 })
-    stack1.bio:SetPoint("TOPLEFT", s1TextLeft, -158)
-    stack1.bio:SetPoint("BOTTOMRIGHT", -14, 12)
+    SetupCardContent(stack1)
 
     discover.stack[1] = stack1
     discover.stack[2] = stack2
 
-    local card = MakePanel(discover, 300, 216, { 0.10, 0.09, 0.12, 1 })
-    card:SetPoint("TOP", 0, -80)
+    local card = MakePanel(discover, CARD_W, CARD_H, { 0.10, 0.09, 0.12, 1 })
+    card:SetPoint("TOP", 0, CARD_Y)
 
     local baseLevel = (discover.GetFrameLevel and discover:GetFrameLevel()) or 0
     if stack2.SetFrameLevel then stack2:SetFrameLevel(baseLevel + 1) end
     if stack1.SetFrameLevel then stack1:SetFrameLevel(baseLevel + 2) end
     if card.SetFrameLevel then card:SetFrameLevel(baseLevel + 5) end
 
-    -- Portrait (2D): real portrait when unit visible, class icon fallback.
-    local portrait = card:CreateTexture(nil, "ARTWORK")
-    portrait:SetSize(104, 104)
-    portrait:SetPoint("TOPLEFT", 8, -10)
-    portrait:Hide()
-    discover.model = portrait
-    local modelBg = card:CreateTexture(nil, "BORDER")
-    modelBg:SetPoint("TOPLEFT", 8, -10)
-    modelBg:SetSize(104, 104)
-    modelBg:SetColorTexture(0.08, 0.06, 0.12, 0.9)
-    discover.modelBg = modelBg
+    SetupCardContent(card)
 
-    local textLeft = 122
-    discover.title = MakeText(card, "", 16, COLORS.accent)
-    discover.title:SetPoint("TOPLEFT", textLeft, -14)
-    discover.title:SetPoint("TOPRIGHT", -14, -14)
-    discover.likeBadge = MakeText(card, L.LIKE_BACK .. "!", 11, COLORS.accent)
-    discover.likeBadge:SetPoint("TOPLEFT", textLeft, -36)
-    discover.likeBadge:SetJustifyH("LEFT")
-    discover.likeBadge:Hide()
-    discover.details = MakeText(card, "", 12, COLORS.muted)
-    discover.details:SetPoint("TOPLEFT", textLeft, -54)
-    discover.details:SetPoint("TOPRIGHT", -14, -54)
-    discover.looking = MakeText(card, "", 12, { 1, 1, 1, 1 })
-    discover.looking:SetPoint("TOPLEFT", textLeft, -98)
-    discover.looking:SetPoint("TOPRIGHT", -14, -98)
-    discover.interests = MakeText(card, "", 12, { 1, 1, 1, 1 })
-    discover.interests:SetPoint("TOPLEFT", textLeft, -128)
-    discover.interests:SetPoint("TOPRIGHT", -14, -128)
-    discover.bio = MakeText(card, "", 12, { 0.9, 0.88, 0.92, 1 })
-    discover.bio:SetPoint("TOPLEFT", textLeft, -158)
-    discover.bio:SetPoint("BOTTOMRIGHT", -14, 12)
+    -- Expose front card fields for RefreshDiscover
+    discover.model = card.model
+    discover.modelBg = card.modelBg
+    discover.title = card.title
+    discover.likeBadge = card.likeBadge
+    discover.details = card.details
+    discover.looking = card.looking
+    discover.interests = card.interests
+    discover.bio = card.bio
+    discover.scroll = card.scroll
     discover.card = card
+    discover.front = card
 
     discover.swipeHint = MakeText(card, "", 16, COLORS.accent)
-    discover.swipeHint:SetPoint("TOP", 0, -8)
+    discover.swipeHint:SetPoint("TOP", 0, -2)
     discover.swipeHint:SetJustifyH("CENTER")
     discover.swipeHint:Hide()
 
     local function ResetCardPosition()
         if card.ClearAllPoints then card:ClearAllPoints() end
-        card:SetPoint("TOP", 0, -80)
+        card:SetPoint("TOP", 0, CARD_Y)
         if card.SetAlpha then card:SetAlpha(1) end
         if discover.swipeHint then discover.swipeHint:Hide() end
     end
@@ -659,7 +767,7 @@ local function BuildUI()
         end
     end
 
-    -- Swipe gesture: drag card left = LIKE, right = PASS (as requested).
+    -- Swipe gesture: drag card left = PASS, right = LIKE.
     card:EnableMouse(true)
     card:SetMovable(true)
 
@@ -686,24 +794,24 @@ local function BuildUI()
             local dx = (x / s) - (self._swipeStartX or (x / s))
             self._swipeDX = dx
             if self.ClearAllPoints then self:ClearAllPoints() end
-            self:SetPoint("TOP", dx, -80)
+            self:SetPoint("TOP", dx, CARD_Y)
             local hint = discover.swipeHint
             if hint then
                 if dx <= -60 then
-                    hint:SetText("< " .. L.LIKE .. "!")
-                    if hint.SetTextColor then hint:SetTextColor(0.95, 0.35, 0.55, 1) end
-                    hint:Show()
-                elseif dx >= 60 then
-                    hint:SetText(L.PASS .. "! >")
+                    hint:SetText("< " .. L.PASS .. "!")
                     if hint.SetTextColor then hint:SetTextColor(0.85, 0.82, 0.75, 1) end
                     hint:Show()
+                elseif dx >= 60 then
+                    hint:SetText(L.LIKE .. "! >")
+                    if hint.SetTextColor then hint:SetTextColor(0.95, 0.35, 0.55, 1) end
+                    hint:Show()
                 elseif dx <= -25 then
-                    hint:SetText("< " .. L.LIKE)
-                    if hint.SetTextColor then hint:SetTextColor(0.75, 0.35, 0.50, 0.8) end
+                    hint:SetText("< " .. L.PASS)
+                    if hint.SetTextColor then hint:SetTextColor(0.75, 0.72, 0.68, 0.8) end
                     hint:Show()
                 elseif dx >= 25 then
-                    hint:SetText(L.PASS .. " >")
-                    if hint.SetTextColor then hint:SetTextColor(0.75, 0.72, 0.68, 0.8) end
+                    hint:SetText(L.LIKE .. " >")
+                    if hint.SetTextColor then hint:SetTextColor(0.75, 0.35, 0.50, 0.8) end
                     hint:Show()
                 else
                     hint:Hide()
@@ -720,9 +828,9 @@ local function BuildUI()
         self._swipeDX = 0
         self._swipeStartX = nil
         if dx <= -60 then
-            DoLike()
-        elseif dx >= 60 then
             DoPass()
+        elseif dx >= 60 then
+            DoLike()
         else
             ResetCardPosition()
         end
@@ -741,12 +849,12 @@ local function BuildUI()
         if button == "LeftButton" then SwipeEnd(self) end
     end)
 
-    MakeFlatButton(discover, L.LIKE, 120, 30, COLORS.like, function()
-        DoLike()
-    end):SetPoint("TOP", -66, -314)
     MakeFlatButton(discover, L.PASS, 120, 30, COLORS.pass, function()
         DoPass()
-    end):SetPoint("TOP", 66, -314)
+    end):SetPoint("TOP", -66, -348)
+    MakeFlatButton(discover, L.LIKE, 120, 30, COLORS.like, function()
+        DoLike()
+    end):SetPoint("TOP", 66, -348)
 
     -- Likes tab (incoming likes stack here until returned or passed)
     local likes = MakePanel(content, 304, 390, { 0, 0, 0, 0 })

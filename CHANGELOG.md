@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.9.13] - 2026-12-29
+
+- Corregidos controles de Me gusta/Pasar (ya no están invertidos): izquierda = Pasar, derecha = Me gusta (botones y swipe).
+- Tarjeta rediseñada en columna: retrato más grande arriba y texto debajo.
+- Área de texto con scroll (rueda de ratón) para descripciones largas.
+
 ## [0.9.12] - 2026-12-29
 
 - Retrato cambiado de modelo 3D a 2D: usa `SetPortraitTexture` cuando la unidad es visible (target/mouseover/player en demo) y, si no, icono de clase como fallback.
