@@ -10,6 +10,7 @@ local DEFAULTS = {
         shareProfile = true, -- opt-out, shared only privately one-to-one with nearby players
         debug = false,
         seenIntro = false,
+        minimapAngle = 220,
     },
     profile = {
         bio = "",

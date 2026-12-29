@@ -483,25 +483,26 @@ local function BuildUI()
     discover:Hide()
     panels.discover = discover
     discover.status = MakeText(discover, "", 11, COLORS.muted)
-    discover.status:SetPoint("TOPLEFT", 12, -6)
-    discover.status:SetPoint("TOPRIGHT", -12, -6)
+    discover.status:SetPoint("TOPLEFT", 12, -10)
+    discover.status:SetPoint("TOPRIGHT", -12, -10)
     discover.status:SetJustifyH("CENTER")
     discover.empty = MakeText(discover, L.NO_CANDIDATES, 13, COLORS.muted)
-    discover.empty:SetPoint("TOPLEFT", 20, -60)
-    discover.empty:SetPoint("TOPRIGHT", -20, -60)
+    discover.empty:SetPoint("LEFT", 24, 0)
+    discover.empty:SetPoint("RIGHT", -24, 0)
     discover.empty:SetJustifyH("CENTER")
+    discover.empty:SetJustifyV("MIDDLE")
 
     -- Tinder-like stack: cards behind hint at more discoveries.
     discover.stack = {}
     local stack2 = MakePanel(discover, 304, 216, { 0.16, 0.11, 0.22, 0.9 })
-    stack2:SetPoint("TOP", 0, -26)
+    stack2:SetPoint("TOP", 0, -72)
     local stack1 = MakePanel(discover, 312, 216, { 0.18, 0.13, 0.24, 0.95 })
-    stack1:SetPoint("TOP", 0, -30)
+    stack1:SetPoint("TOP", 0, -76)
     discover.stack[1] = stack1
     discover.stack[2] = stack2
 
     local card = MakePanel(discover, 320, 216, COLORS.panel)
-    card:SetPoint("TOP", 0, -34)
+    card:SetPoint("TOP", 0, -80)
 
     -- 3D model (RareScanner-like): shows a character preview when a visible unit is available.
     local model = CreateFrame("DressUpModel", nil, card)
@@ -546,13 +547,13 @@ local function BuildUI()
             ns.Comm.SendDecision(currentCandidate.name, "LIKE")
             RefreshDiscover()
         end
-    end):SetPoint("TOP", -66, -270)
+    end):SetPoint("TOP", -66, -314)
     MakeFlatButton(discover, L.PASS, 120, 30, COLORS.pass, function()
         if currentCandidate then
             ns.Comm.SendDecision(currentCandidate.name, "PASS")
             RefreshDiscover()
         end
-    end):SetPoint("TOP", 66, -270)
+    end):SetPoint("TOP", 66, -314)
 
     -- Likes tab (incoming likes stack here until returned or passed)
     local likes = MakePanel(content, 344, 390, { 0, 0, 0, 0 })
@@ -609,14 +610,24 @@ local function BuildUI()
     SelectTab("discover")
 end
 
+local function UpdateMinimapButtonPosition(button, angle)
+    local radius = ((Minimap and (Minimap:GetWidth() or 140)) or 140) / 2 + 10
+    local rad = math.rad(angle or 220)
+    local x = math.cos(rad) * radius
+    local y = math.sin(rad) * radius
+    button:ClearAllPoints()
+    button:SetPoint("CENTER", Minimap, "CENTER", x, y)
+end
+
 local function CreateMinimapButton()
     if _G.SoulboundMinimapButton or type(Minimap) ~= "table" then return end
     local b = CreateFrame("Button", "SoulboundMinimapButton", Minimap)
     b:SetSize(32, 32)
     b:SetFrameStrata("MEDIUM")
     b:SetFrameLevel((Minimap:GetFrameLevel() or 0) + 10)
-    b:SetPoint("TOPLEFT", Minimap, "TOPLEFT", -10, 6)
     b:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+    b:RegisterForDrag("LeftButton")
+    b:SetMovable(true)
 
     local bg = b:CreateTexture(nil, "BACKGROUND")
     bg:SetSize(22, 22)
@@ -641,6 +652,23 @@ local function CreateMinimapButton()
     hl:SetPoint("CENTER", 0, 0)
     SetTextureSafe(hl, "Interface\\Minimap\\UI-Minimap-ZoomButton-Highlight")
 
+    local angle = (db and db.settings and db.settings.minimapAngle) or 220
+    UpdateMinimapButtonPosition(b, angle)
+
+    b:SetScript("OnDragStart", function(self)
+        self:SetScript("OnUpdate", function()
+            local mx, my = Minimap:GetCenter()
+            local cx, cy = GetCursorPosition()
+            local scale = Minimap:GetEffectiveScale()
+            cx, cy = cx / scale, cy / scale
+            local a = math.deg(math.atan2(cy - my, cx - mx))
+            if db and db.settings then db.settings.minimapAngle = a end
+            UpdateMinimapButtonPosition(self, a)
+        end)
+    end)
+    b:SetScript("OnDragStop", function(self)
+        self:SetScript("OnUpdate", nil)
+    end)
     b:SetScript("OnClick", function()
         UI.Toggle()
     end)
@@ -649,6 +677,7 @@ local function CreateMinimapButton()
         GameTooltip:SetOwner(self, "ANCHOR_LEFT")
         GameTooltip:AddLine(L.ADDON_TITLE, 1, 0.82, 0)
         GameTooltip:AddLine("Click: abrir/cerrar", 1, 1, 1)
+        GameTooltip:AddLine("Arrastrar: mover", 0.8, 0.8, 0.8)
         GameTooltip:Show()
     end)
     b:SetScript("OnLeave", function()

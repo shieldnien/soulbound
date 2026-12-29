@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.9.2] - 2026-12-29
+
+- Bloque de Descubrir centrado también en vertical.
+- Botón del minimapa arrastrable alrededor del minimapa (guarda posición).
+
 ## [0.9.1] - 2026-12-29
 
 - Botón en el minimapa para abrir/cerrar Soulbound.
