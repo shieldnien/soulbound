@@ -7,10 +7,18 @@ local CLASS_TOKEN = {
     ["Warrior"] = "WARRIOR", ["Paladin"] = "PALADIN", ["Hunter"] = "HUNTER", ["Rogue"] = "ROGUE",
     ["Priest"] = "PRIEST", ["Death Knight"] = "DEATHKNIGHT", ["Shaman"] = "SHAMAN", ["Mage"] = "MAGE",
     ["Warlock"] = "WARLOCK", ["Druid"] = "DRUID", ["Monk"] = "MONK",
-    -- esES/esMX
-    ["Guerrero"] = "WARRIOR", ["Paladín"] = "PALADIN", ["Cazador"] = "HUNTER", ["Pícaro"] = "ROGUE",
-    ["Sacerdote"] = "PRIEST", ["Caballero de la Muerte"] = "DEATHKNIGHT", ["Chamán"] = "SHAMAN",
-    ["Mago"] = "MAGE", ["Brujo"] = "WARLOCK", ["Druida"] = "DRUID", ["Monje"] = "MONK",
+    -- esES/esMX (male/female)
+    ["Guerrero"] = "WARRIOR", ["Guerrera"] = "WARRIOR",
+    ["Paladín"] = "PALADIN", ["Paladina"] = "PALADIN",
+    ["Cazador"] = "HUNTER", ["Cazadora"] = "HUNTER",
+    ["Pícaro"] = "ROGUE", ["Pícara"] = "ROGUE",
+    ["Sacerdote"] = "PRIEST", ["Sacerdotisa"] = "PRIEST",
+    ["Caballero de la Muerte"] = "DEATHKNIGHT", ["Caballero de la muerte"] = "DEATHKNIGHT",
+    ["Chamán"] = "SHAMAN", ["Chamana"] = "SHAMAN",
+    ["Mago"] = "MAGE", ["Maga"] = "MAGE",
+    ["Brujo"] = "WARLOCK", ["Bruja"] = "WARLOCK",
+    ["Druida"] = "DRUID",
+    ["Monje"] = "MONK",
 }
 
 function Profile.ClassToken(profile)

@@ -114,18 +114,35 @@ local function HandleCommand(input)
                 faction = "Alianza", guild = "Luna de Plata", lookingFor = "Mazmorras, amigos",
                 interests = "Explorar, transmog, RP",
                 bio = "Siempre lista para una run y una buena charla en Ventormenta.",
+                nearby = true, visible = true,
             },
             {
                 name = "Brukk", level = 35, class = "Guerrero", race = "Orco",
                 faction = "Horda", guild = "Puño de Acero", lookingFor = "PvP, leveo",
                 interests = "Duelos, herrería",
                 bio = "Busco compañeros para conquistar Azeroth y tomar algo después.",
+                nearby = true, visible = true,
             },
             {
                 name = "Mirelle", level = 19, class = "Sacerdotisa", race = "Humana",
                 faction = "Alianza", guild = "Cáliz Dorado", lookingFor = "Amistad, roleplay",
                 interests = "Historias, pesca, eventos",
                 bio = "Recién llegada a la ciudad. Me encanta conocer gente nueva.",
+                nearby = true, visible = true,
+            },
+            {
+                name = "Tharion", level = 42, class = "Cazador", race = "Elfo de sangre",
+                faction = "Horda", guild = "Ojo del Halcón", lookingFor = "Raids, farmeo",
+                interests = "Mascotas, coleccionismo",
+                bio = "Cazador veterano, siempre buscando grupo para raids.",
+                nearby = true, visible = true,
+            },
+            {
+                name = "Neris", level = 31, class = "Druida", race = "Tauren",
+                faction = "Horda", guild = "Raíz Antigua", lookingFor = "Amistad, leveo",
+                interests = "Herboristería, explorar",
+                bio = "Druida tranquila, normalmente por los bosques de Kalimdor.",
+                nearby = false, visible = false,
             },
         }
         local zone = ns.Comm.GetCurrentZone()
@@ -135,7 +152,9 @@ local function HandleCommand(input)
             db.state.decisions[key] = nil
             db.state.matches[key] = nil
             db.state.incomingLikes[key] = nil
-            ns.Comm.AddDemoNearby(d.name)
+            if d.nearby then
+                ns.Comm.AddDemoNearby(d.name)
+            end
             db.candidates[key] = {
                 name = d.name,
                 profile = {
@@ -144,7 +163,9 @@ local function HandleCommand(input)
                     guild = d.guild, lookingFor = d.lookingFor,
                     interests = d.interests, bio = d.bio,
                 },
-                lastSeen = now - (i - 1), source = "DEMO",
+                lastSeen = d.nearby and (now - (i - 1)) or (now - 3600),
+                source = "DEMO",
+                visible = d.visible,
             }
         end
         -- First dummy gives you a like so you can test the full match flow.

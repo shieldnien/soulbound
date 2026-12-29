@@ -267,7 +267,9 @@ local function ShowCardModel(panel, candidate)
     local isDemo = candidate and (candidate.source == "DEMO" or candidate.source == "demo")
     local desiredUnit = nil
 
-    if isDemo then
+    if candidate and candidate.visible == false then
+        desiredUnit = nil
+    elseif isDemo then
         desiredUnit = "player"
     elseif name and type(UnitIsUnit) == "function" then
         local sameTarget, sameMouseover = false, false
@@ -299,7 +301,7 @@ local function PositionTitleIcons(panel)
     if title.GetStringWidth then
         pcall(function() w = title:GetStringWidth() or 0 end)
     end
-    local half = (w / 2) + 10
+    local half = (w / 2) + 6
     if panel.factionIcon and panel.factionIcon.ClearAllPoints then
         panel.factionIcon:ClearAllPoints()
         panel.factionIcon:SetPoint("RIGHT", title, "CENTER", -half, 0)
@@ -378,17 +380,11 @@ local function RefreshDiscover()
         if SetClassIconTexture then SetClassIconTexture(panel.classIcon, p) end
         if SetFactionIcon then SetFactionIcon(panel.factionIcon, p.faction) end
         PositionTitleIcons(panel)
-        local details = { p.race, p.zone }
-        local detailLine = ""
-        for _, part in ipairs(details) do
-            if part and part ~= "" then
-                detailLine = detailLine == "" and part or (detailLine .. " · " .. part)
-            end
-        end
-        if p.guild and p.guild ~= "" then
-            detailLine = detailLine == "" and ("<" .. p.guild .. ">") or (detailLine .. " · <" .. p.guild .. ">")
-        end
-        front._detailsText = detailLine
+        local lines = {}
+        if p.race and p.race ~= "" then lines[#lines+1] = p.race end
+        if p.zone and p.zone ~= "" then lines[#lines+1] = p.zone end
+        if p.guild and p.guild ~= "" then lines[#lines+1] = "<" .. p.guild .. ">" end
+        front._detailsText = table.concat(lines, "\n")
         front._lookingText = L.LOOKING_FOR .. ": " .. ((p.lookingFor and p.lookingFor ~= "") and p.lookingFor or "—")
         front._interestsText = L.INTERESTS .. ": " .. ((p.interests and p.interests ~= "") and p.interests or "—")
         front._bioText = p.bio or ""
@@ -418,13 +414,11 @@ local function RefreshDiscover()
                 if SetClassIconTexture then SetClassIconTexture(s1.classIcon, np) end
                 if SetFactionIcon then SetFactionIcon(s1.factionIcon, np.faction) end
                 PositionTitleIcons(s1)
-                local details = { np.race, np.zone }
-                local line = ""
-                for _, part in ipairs(details) do
-                    if part and part ~= "" then line = line == "" and part or (line .. " · " .. part) end
-                end
-                if np.guild and np.guild ~= "" then line = line == "" and ("<" .. np.guild .. ">") or (line .. " · <" .. np.guild .. ">") end
-                s1._detailsText = line
+                local lines = {}
+                if np.race and np.race ~= "" then lines[#lines+1] = np.race end
+                if np.zone and np.zone ~= "" then lines[#lines+1] = np.zone end
+                if np.guild and np.guild ~= "" then lines[#lines+1] = "<" .. np.guild .. ">" end
+                s1._detailsText = table.concat(lines, "\n")
                 s1._lookingText = L.LOOKING_FOR .. ": " .. ((np.lookingFor and np.lookingFor ~= "") and np.lookingFor or "—")
                 s1._interestsText = L.INTERESTS .. ": " .. ((np.interests and np.interests ~= "") and np.interests or "—")
                 s1._bioText = np.bio or ""
@@ -665,7 +659,7 @@ local function BuildUI()
     discover.empty:SetJustifyV("MIDDLE")
 
     -- Next-candidate card behind: fully occluded by the front card until swipe/decision.
-    local CARD_Y = -38
+    local CARD_Y = -32
     local CARD_H = 320
     local CARD_W = 300
     local PORTRAIT = 128
@@ -733,11 +727,11 @@ local function BuildUI()
 
         -- faction left of name, class right of level (repositioned after title text is set)
         card.factionIcon = card:CreateTexture(nil, "ARTWORK")
-        card.factionIcon:SetSize(18, 18)
+        card.factionIcon:SetSize(20, 20)
         card.factionIcon:SetPoint("RIGHT", card.title, "CENTER", -40, 0)
         card.factionIcon:Hide()
         card.classIcon = card:CreateTexture(nil, "ARTWORK")
-        card.classIcon:SetSize(18, 18)
+        card.classIcon:SetSize(20, 20)
         card.classIcon:SetPoint("LEFT", card.title, "CENTER", 40, 0)
         card.classIcon:Hide()
 
@@ -747,13 +741,13 @@ local function BuildUI()
         card.details:SetJustifyH("CENTER")
 
         local divider = card:CreateTexture(nil, "ARTWORK")
-        divider:SetPoint("TOPLEFT", 18, -(8 + 128 + 54))
-        divider:SetPoint("TOPRIGHT", -18, -(8 + 128 + 54))
+        divider:SetPoint("TOPLEFT", 18, -(8 + 128 + 74))
+        divider:SetPoint("TOPRIGHT", -18, -(8 + 128 + 74))
         if divider.SetHeight then divider:SetHeight(1) end
         divider:SetColorTexture(0.85, 0.72, 0.25, 0.18)
         card.divider = divider
 
-        local scroll = MakeScrollArea(card, -(8 + 128 + 62), 8)
+        local scroll = MakeScrollArea(card, -(8 + 128 + 82), 8)
         card.scroll = scroll
         local child = scroll.child
 

@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.9.18] - 2026-12-29
+
+- Corregido mapeo de clases en español (femenino) para iconos de clase en dummies/perfiles.
+- 2 dummies nuevos (5 en total), incluyendo uno fuera de rango/no visible.
+- Icono de facción a la izquierda del nombre y clase a la derecha del nivel (más cerca y visibles).
+- Raza y zona se muestran en líneas separadas.
+- Tarjeta y botones X/+ ajustados hacia arriba.
+
 ## [0.9.17] - 2026-12-29
 
 - Tarjeta subida 6px.
