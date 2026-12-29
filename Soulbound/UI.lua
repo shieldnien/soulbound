@@ -256,8 +256,28 @@ local function RefreshDiscover()
     panel.card:Show()
     if panel.ResetCardPosition then panel.ResetCardPosition() end
     if panel.stack then
-        panel.stack[1]:SetShown(#candidateOrder >= 2)
+        local hasNext = #candidateOrder >= 2
+        panel.stack[1]:SetShown(hasNext)
         panel.stack[2]:SetShown(#candidateOrder >= 3)
+        if hasNext and panel.stack[1].title then
+            local nextC = candidateOrder[2]
+            local np = nextC.profile
+            if np then
+                panel.stack[1].title:SetText(string.format("%s  ·  %s %s", np.name or nextC.name, L.LEVEL, tostring(np.level or "?")))
+                local details = { np.race, np.class, np.faction }
+                local line = ""
+                for _, part in ipairs(details) do
+                    if part and part ~= "" then line = line == "" and part or (line .. " · " .. part) end
+                end
+                panel.stack[1].details:SetText(line)
+            else
+                panel.stack[1].title:SetText(nextC.name)
+                panel.stack[1].details:SetText("")
+            end
+        elseif panel.stack[1].title then
+            panel.stack[1].title:SetText("")
+            panel.stack[1].details:SetText("")
+        end
     end
 
     panel.likeBadge:SetShown(Matches.HasIncomingLike(db.state, currentCandidate.name))
@@ -499,10 +519,16 @@ local function BuildUI()
 
     -- Tinder-like stack: cards behind hint at more discoveries.
     discover.stack = {}
-    local stack2 = MakePanel(discover, 272, 216, { 0.16, 0.11, 0.22, 0.9 })
+    local stack2 = MakePanel(discover, 292, 216, { 0.14, 0.11, 0.18, 0.9 })
     stack2:SetPoint("TOP", 0, -72)
-    local stack1 = MakePanel(discover, 286, 216, { 0.18, 0.13, 0.24, 0.95 })
+    local stack1 = MakePanel(discover, 296, 216, { 0.17, 0.13, 0.22, 0.95 })
     stack1:SetPoint("TOP", 0, -76)
+    stack1.title = MakeText(stack1, "", 14, COLORS.accent)
+    stack1.title:SetPoint("TOPLEFT", 14, -14)
+    stack1.title:SetPoint("TOPRIGHT", -14, -14)
+    stack1.details = MakeText(stack1, "", 11, COLORS.muted)
+    stack1.details:SetPoint("TOPLEFT", 14, -36)
+    stack1.details:SetPoint("TOPRIGHT", -14, -36)
     discover.stack[1] = stack1
     discover.stack[2] = stack2
 
@@ -574,39 +600,55 @@ local function BuildUI()
     -- Swipe gesture: drag card left = LIKE, right = PASS (as requested).
     card:EnableMouse(true)
     card:SetMovable(true)
-    card:RegisterForDrag("LeftButton")
-    card:SetScript("OnDragStart", function(self)
+
+    local function SwipeBegin(self)
+        if not currentCandidate then return end
         local startX = (type(GetCursorPosition) == "function" and GetCursorPosition()) or 0
         local scale = (self.GetEffectiveScale and self:GetEffectiveScale()) or (UIParent and UIParent:GetEffectiveScale()) or 1
         startX = startX / scale
+        self._swipeStartX = startX
         self._swipeDX = 0
+        self._swiping = true
         self:SetScript("OnUpdate", function()
+            if self._swiping and type(IsMouseButtonDown) == "function" then
+                local down = false
+                pcall(function() down = IsMouseButtonDown("LeftButton") end)
+                if not down then
+                    -- Safety: release if mouse up was missed.
+                    if self._swipeEnd then self._swipeEnd(self) end
+                    return
+                end
+            end
             local x = (type(GetCursorPosition) == "function" and GetCursorPosition()) or 0
             local s = (self.GetEffectiveScale and self:GetEffectiveScale()) or (UIParent and UIParent:GetEffectiveScale()) or 1
-            local dx = (x / s) - startX
+            local dx = (x / s) - (self._swipeStartX or (x / s))
             self._swipeDX = dx
             if self.ClearAllPoints then self:ClearAllPoints() end
             self:SetPoint("TOP", dx, -80)
             local hint = discover.swipeHint
             if hint then
-                if dx <= -40 then
-                    hint:SetText(L.LIKE)
-                    if hint.SetTextColor then hint:SetTextColor(0.72, 0.20, 0.36, 1) end
+                if dx <= -50 then
+                    hint:SetText("< " .. L.LIKE)
+                    if hint.SetTextColor then hint:SetTextColor(0.95, 0.35, 0.55, 1) end
                     hint:Show()
-                elseif dx >= 40 then
-                    hint:SetText(L.PASS)
-                    if hint.SetTextColor then hint:SetTextColor(0.78, 0.74, 0.68, 1) end
+                elseif dx >= 50 then
+                    hint:SetText(L.PASS .. " >")
+                    if hint.SetTextColor then hint:SetTextColor(0.85, 0.82, 0.75, 1) end
                     hint:Show()
                 else
                     hint:Hide()
                 end
             end
         end)
-    end)
-    card:SetScript("OnDragStop", function(self)
+    end
+
+    local function SwipeEnd(self)
+        if not self._swiping then return end
+        self._swiping = false
         self:SetScript("OnUpdate", nil)
         local dx = self._swipeDX or 0
         self._swipeDX = 0
+        self._swipeStartX = nil
         if dx <= -70 then
             DoLike()
         elseif dx >= 70 then
@@ -614,6 +656,17 @@ local function BuildUI()
         else
             ResetCardPosition()
         end
+    end
+    card._swipeEnd = SwipeEnd
+
+    card:RegisterForDrag("LeftButton")
+    card:SetScript("OnDragStart", SwipeBegin)
+    card:SetScript("OnDragStop", SwipeEnd)
+    card:SetScript("OnMouseDown", function(self, button)
+        if button == "LeftButton" then SwipeBegin(self) end
+    end)
+    card:SetScript("OnMouseUp", function(self, button)
+        if button == "LeftButton" then SwipeEnd(self) end
     end)
 
     MakeFlatButton(discover, L.LIKE, 120, 30, COLORS.like, function()

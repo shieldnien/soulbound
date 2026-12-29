@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.9.8] - 2026-12-29
+
+- Swipe más fiable (captura por mouse down/up y drag) con indicador visual al activar; al soltar: izquierda = Like, derecha = Pasar.
+- Durante el swipe se ve detrás la tarjeta del siguiente candidato (preview en el stack).
+
 ## [0.9.7] - 2026-12-29
 
 - Gesto de swipe en la tarjeta de Descubrir: arrastrar a la izquierda da Like, arrastrar a la derecha da Pasar (con umbral y retorno al centro si no se completa).
