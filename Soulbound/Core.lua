@@ -105,28 +105,50 @@ local function HandleCommand(input)
         ns.UI.ShowProfile()
     elseif cmd == "likes" or cmd == "me-gustas" then
         ns.UI.ShowLikes()
-    elseif cmd == "demo" then
+    elseif cmd == "demo" or cmd == "dummy" then
         ns.Comm.SetDemoMode(true)
-        local name = "Prueba"
-        local key = Protocol.NormalizeName(name)
-        local zone = ns.Comm.GetCurrentZone()
-        db.state.decisions[key] = nil
-        db.state.matches[key] = nil
-        db.state.incomingLikes[key] = nil
-        ns.Comm.AddDemoNearby(name)
-        db.candidates[key] = {
-            name = name,
-            profile = {
-                name = name, level = 42, class = "Paladín", race = "Humano",
-                faction = "Alianza", zone = zone ~= "" and zone or "Forjaz",
-                guild = "Gremio de prueba", lookingFor = "Amigos, dungeons",
-                interests = "Roleplay, explorar",
-                bio = "Perfil de demostración local. No se envía nada a nadie.",
+        local dummies = {
+            {
+                name = "Aelyra", level = 27, class = "Maga", race = "Elfa de la noche",
+                faction = "Alianza", guild = "Luna de Plata", lookingFor = "Mazmorras, amigos",
+                interests = "Explorar, transmog, RP",
+                bio = "Siempre lista para una run y una buena charla en Ventormenta.",
             },
-            lastSeen = time(), source = "DEMO",
+            {
+                name = "Brukk", level = 35, class = "Guerrero", race = "Orco",
+                faction = "Horda", guild = "Puño de Acero", lookingFor = "PvP, leveo",
+                interests = "Duelos, herrería",
+                bio = "Busco compañeros para conquistar Azeroth y tomar algo después.",
+            },
+            {
+                name = "Mirelle", level = 19, class = "Sacerdotisa", race = "Humana",
+                faction = "Alianza", guild = "Cáliz Dorado", lookingFor = "Amistad, roleplay",
+                interests = "Historias, pesca, eventos",
+                bio = "Recién llegada a la ciudad. Me encanta conocer gente nueva.",
+            },
         }
-        Matches.ReceiveLike(db.state, name, time())
-        Print("Modo demo activo: sin envíos reales. Mira 'Cerca' y 'Me gustas (1)', devuelve el like para ver el match y el susurro.")
+        local zone = ns.Comm.GetCurrentZone()
+        local now = time()
+        for i, d in ipairs(dummies) do
+            local key = Protocol.NormalizeName(d.name)
+            db.state.decisions[key] = nil
+            db.state.matches[key] = nil
+            db.state.incomingLikes[key] = nil
+            ns.Comm.AddDemoNearby(d.name)
+            db.candidates[key] = {
+                name = d.name,
+                profile = {
+                    name = d.name, level = d.level, class = d.class, race = d.race,
+                    faction = d.faction, zone = (zone ~= "" and zone) or "Ventormenta",
+                    guild = d.guild, lookingFor = d.lookingFor,
+                    interests = d.interests, bio = d.bio,
+                },
+                lastSeen = now - (i - 1), source = "DEMO",
+            }
+        end
+        -- First dummy gives you a like so you can test the full match flow.
+        Matches.ReceiveLike(db.state, dummies[1].name, now)
+        Print("Perfiles dummy cargados (solo local, sin envíos). Abre Descubrir y Me gustas.")
         ns.UI.Toggle("discover")
     elseif cmd == "matches" then
         ns.UI.ShowMatches()

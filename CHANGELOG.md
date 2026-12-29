@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.8.0] - 2026-12-29
+
+- Saltos de línea de la interfaz cambiados a `|n` (formato WoW) y texto con ajuste de línea.
+- Nuevo comando `/sb dummy`: crea perfiles ficticios locales (sin enviar nada) para probar el flujo completo.
+- Tarjetas de Descubrir con vista previa 3D del personaje (`DressUpModel`, estilo RareScanner) integrada en la tarjeta.
+
 ## [0.7.2] - 2026-12-29
 
 - Endurecida la construcción de la UI: los paneles se registran/ocultan antes de crear sus hijos para evitar elementos sueltos si falla una carga parcial.

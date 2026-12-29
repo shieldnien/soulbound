@@ -51,6 +51,8 @@ local function MakeText(parent, text, size, color)
     fs:SetText(text or "")
     fs:SetJustifyH("LEFT")
     fs:SetJustifyV("TOP")
+    if fs.SetWordWrap then fs:SetWordWrap(true) end
+    if fs.SetNonSpaceWrap then fs:SetNonSpaceWrap(false) end
     if color then fs:SetTextColor(color[1], color[2], color[3], color[4] or 1) end
     return fs
 end
@@ -103,7 +105,7 @@ local function BuildCandidateOrder()
     local list = {}
     local seen = {}
 
-    local function Add(key, name, profile, lastSeen, isNearby)
+    local function Add(key, name, profile, lastSeen, isNearby, source)
         if seen[key] or IsBlocked(key) or key == me then return end
         if Matches.IsMatched(db.state, name) or Matches.GetDecision(db.state, name) then return end
         seen[key] = true
@@ -113,15 +115,16 @@ local function BuildCandidateOrder()
             profile = profile,
             lastSeen = lastSeen or 0,
             nearby = isNearby,
+            source = source,
         }
     end
 
     for _, entry in ipairs(nearby) do
         local candidate = zoneCandidates[entry.key]
-        Add(entry.key, entry.name, candidate and candidate.profile, candidate and candidate.lastSeen, true)
+        Add(entry.key, entry.name, candidate and candidate.profile, candidate and candidate.lastSeen, true, candidate and candidate.source)
     end
     for key, entry in pairs(zoneCandidates) do
-        Add(key, entry.name, entry.profile, entry.lastSeen, ns.Comm.IsNearby(entry.name))
+        Add(key, entry.name, entry.profile, entry.lastSeen, ns.Comm.IsNearby(entry.name), entry.source)
     end
 
     table.sort(list, function(a, b)
@@ -133,6 +136,49 @@ local function BuildCandidateOrder()
         return a.name < b.name
     end)
     candidateOrder = list
+end
+
+local function TrySetUnitModel(model, unit)
+    if type(UnitExists) ~= "function" then return false end
+    local exists = false
+    pcall(function() exists = UnitExists(unit) end)
+    if not exists then return false end
+    local ok = false
+    pcall(function() model:SetUnit(unit) ok = true end)
+    if not ok then return false end
+    if model.SetPortraitZoom then pcall(function() model:SetPortraitZoom(0.8) end) end
+    if model.SetCamDistanceScale then pcall(function() model:SetCamDistanceScale(1.0) end) end
+    if model.SetPosition then pcall(function() model:SetPosition(0, 0, -0.05) end) end
+    if model.SetRotation then pcall(function() model:SetRotation(-0.3) end) end
+    if model.SetAnimation then pcall(function() model:SetAnimation(0) end) end
+    model:Show()
+    return true
+end
+
+local function ShowCardModel(panel, candidate)
+    local model = panel.model
+    if not model then return end
+    if model.Hide then model:Hide() end
+    if model.ClearModel then pcall(function() model:ClearModel() end) end
+
+    local name = candidate and candidate.name
+    local isDemo = candidate and (candidate.source == "DEMO" or candidate.source == "demo")
+
+    -- Dummy/demo: show local player as a 3D preview.
+    if isDemo and TrySetUnitModel(model, "player") then return end
+
+    -- Real player: only when currently visible as target/mouseover.
+    if name then
+        if type(UnitIsUnit) == "function" then
+            local sameTarget, sameMouseover = false, false
+            pcall(function() sameTarget = UnitIsUnit("target", name) end)
+            pcall(function() sameMouseover = UnitIsUnit("mouseover", name) end)
+            if sameTarget and TrySetUnitModel(model, "target") then return end
+            if sameMouseover and TrySetUnitModel(model, "mouseover") then return end
+        end
+    end
+
+    model:Hide()
 end
 
 local function RefreshDiscover()
@@ -164,6 +210,7 @@ local function RefreshDiscover()
 
     panel.likeBadge:SetShown(Matches.HasIncomingLike(db.state, currentCandidate.name))
     panel.counter:SetText(#candidateOrder > 1 and ("1 / " .. #candidateOrder) or "")
+    ShowCardModel(panel, currentCandidate)
     if p then
         panel.title:SetText(string.format("%s  ·  %s %s", p.name or currentCandidate.name, L.LEVEL, tostring(p.level or "?")))
         local details = { p.race, p.class, p.faction, p.zone }
@@ -359,28 +406,43 @@ local function BuildUI()
 
     local card = MakePanel(discover, 320, 216, COLORS.panel)
     card:SetPoint("TOPLEFT", 12, -34)
+
+    -- 3D model (RareScanner-like): shows a character preview when a visible unit is available.
+    local model = CreateFrame("DressUpModel", nil, card)
+    model:SetSize(118, 196)
+    model:SetPoint("TOPLEFT", 8, -10)
+    if model.SetRotation then model:SetRotation(-0.35) end
+    model:Hide()
+    discover.model = model
+    local modelBg = card:CreateTexture(nil, "ARTWORK")
+    modelBg:SetPoint("TOPLEFT", 8, -10)
+    modelBg:SetSize(118, 196)
+    modelBg:SetColorTexture(0.08, 0.06, 0.12, 0.9)
+    discover.modelBg = modelBg
+
+    local textLeft = 136
     discover.title = MakeText(card, "", 16, COLORS.accent)
-    discover.title:SetPoint("TOPLEFT", 16, -14)
-    discover.title:SetPoint("TOPRIGHT", -110, -14)
+    discover.title:SetPoint("TOPLEFT", textLeft, -14)
+    discover.title:SetPoint("TOPRIGHT", -14, -14)
     discover.likeBadge = MakeText(card, L.LIKE_BACK .. "!", 11, COLORS.accent)
-    discover.likeBadge:SetPoint("TOPRIGHT", -14, -14)
-    discover.likeBadge:SetJustifyH("RIGHT")
+    discover.likeBadge:SetPoint("TOPLEFT", textLeft, -36)
+    discover.likeBadge:SetJustifyH("LEFT")
     discover.likeBadge:Hide()
     discover.counter = MakeText(card, "", 11, COLORS.muted)
-    discover.counter:SetPoint("TOPRIGHT", -14, -30)
+    discover.counter:SetPoint("TOPRIGHT", -14, -36)
     discover.counter:SetJustifyH("RIGHT")
     discover.details = MakeText(card, "", 12, COLORS.muted)
-    discover.details:SetPoint("TOPLEFT", 16, -42)
-    discover.details:SetPoint("TOPRIGHT", -16, -42)
-    discover.looking = MakeText(card, "", 13, { 1, 1, 1, 1 })
-    discover.looking:SetPoint("TOPLEFT", 16, -88)
-    discover.looking:SetPoint("TOPRIGHT", -16, -88)
-    discover.interests = MakeText(card, "", 13, { 1, 1, 1, 1 })
-    discover.interests:SetPoint("TOPLEFT", 16, -116)
-    discover.interests:SetPoint("TOPRIGHT", -16, -116)
-    discover.bio = MakeText(card, "", 13, { 0.9, 0.88, 0.92, 1 })
-    discover.bio:SetPoint("TOPLEFT", 16, -146)
-    discover.bio:SetPoint("BOTTOMRIGHT", -16, 12)
+    discover.details:SetPoint("TOPLEFT", textLeft, -54)
+    discover.details:SetPoint("TOPRIGHT", -14, -54)
+    discover.looking = MakeText(card, "", 12, { 1, 1, 1, 1 })
+    discover.looking:SetPoint("TOPLEFT", textLeft, -98)
+    discover.looking:SetPoint("TOPRIGHT", -14, -98)
+    discover.interests = MakeText(card, "", 12, { 1, 1, 1, 1 })
+    discover.interests:SetPoint("TOPLEFT", textLeft, -128)
+    discover.interests:SetPoint("TOPRIGHT", -14, -128)
+    discover.bio = MakeText(card, "", 12, { 0.9, 0.88, 0.92, 1 })
+    discover.bio:SetPoint("TOPLEFT", textLeft, -158)
+    discover.bio:SetPoint("BOTTOMRIGHT", -14, 12)
     discover.card = card
 
     MakeButton(discover, L.LIKE, 100, 30, COLORS.like, function()
