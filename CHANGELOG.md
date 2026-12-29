@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.6.4] - 2026-12-29
+
+- Eliminado el comando `/sb prueba` y su marco de diagnóstico visual.
+- Toggle de *Compartir mi perfil* más claro (estado `[X]`/`[ ]` con color).
+- Textos de pestañas más cortos y directos.
+
 ## [0.6.3] - 2026-12-29
 
 - **Corrección de render de textos en Forever 1.60.1**: los textos ahora se crean con la plantilla de fuente de Blizzard (`GameFontNormal`/`GameFontNormalLarge`/`GameFontNormalSmall`) pasada a `CreateFontString`, sin llamar a `SetFont`/`GetFont`/`SetFontObject`. Esto evita textos invisibles o errores por fuentes secretas.

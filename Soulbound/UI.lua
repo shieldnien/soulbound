@@ -268,7 +268,9 @@ end
 
 local function RefreshProfile()
     local panel = panels.profile
-    panel.toggle.label:SetText((db.settings.shareProfile and "[X] " or "[ ] ") .. L.SHARE_PROFILE)
+    local on = db.settings.shareProfile
+    panel.toggle.label:SetText((on and "[X] " or "[ ] ") .. L.SHARE_PROFILE)
+    panel.toggle.label:SetTextColor(on and 0.45 or 0.75, on and 1 or 0.45, on and 0.55 or 0.45, 1)
     panel.bio:SetText(db.profile.bio or "")
     panel.interests:SetText(db.profile.interests or "")
     panel.lookingFor:SetText(db.profile.lookingFor or "")
@@ -411,13 +413,13 @@ local function BuildUI()
     -- Profile tab
     local profile = MakePanel(content, 344, 390, { 0, 0, 0, 0 })
     profile:SetAllPoints()
-    profile.toggle = MakeButton(profile, "", 320, 28, COLORS.panel, function()
+    profile.toggle = MakeButton(profile, "", 320, 30, { 0.16, 0.12, 0.22, 1 }, function()
         db.settings.shareProfile = not db.settings.shareProfile
-        print("|cffFF6B9DSoulbound:|r",
-            db.settings.shareProfile and L.PROFILE_ENABLED or L.PROFILE_DISABLED)
         RefreshProfile()
     end)
     profile.toggle.label:SetJustifyH("LEFT")
+    profile.toggle.label:SetPoint("LEFT", 12, 0)
+    profile.toggle.label:SetPoint("RIGHT", -12, 0)
     profile.toggle:SetPoint("TOPLEFT", 12, -12)
 
     profile.lookingFor = MakeEditBox(profile, L.LOOKING_FOR_LABEL, 320, L.LOOKING_FOR_LABEL)
@@ -478,53 +480,6 @@ end
 
 function UI.ShowProfile()
     UI.Toggle("profile")
-end
-
--- Diagnostic shown by /sb prueba: verifies basic widget rendering without other players.
-function UI.SelfTest()
-    local lines = {}
-    local function Add(key, value)
-        lines[#lines + 1] = key .. ": " .. tostring(value)
-    end
-    Add("mainFrame", mainFrame and "creado" or "nil")
-    if mainFrame then
-        Add("visible", mainFrame:IsShown())
-        local w, h = mainFrame:GetSize()
-        Add("tamaño", tostring(w) .. "x" .. tostring(h))
-        Add("alpha", mainFrame:GetAlpha())
-        Add("escala", mainFrame:GetScale())
-        Add("regiones", mainFrame:GetNumRegions())
-        Add("hijos", mainFrame:GetNumChildren())
-    end
-    Add("pestañas", (tabButtons.discover and tabButtons.likes and tabButtons.matches and tabButtons.profile) and "sí" or "no")
-    Add("L.ADDON_TITLE", tostring(L.ADDON_TITLE))
-    Add("GameFontNormal", type(GameFontNormal))
-    Add("STANDARD_TEXT_FONT", type(STANDARD_TEXT_FONT))
-    Add("CreateFontString", type((mainFrame or UIParent or {}).CreateFontString))
-
-    local test = _G.SoulboundTestFrame
-    if not test then
-        local ok, err = pcall(function()
-            test = CreateFrame("Frame", "SoulboundTestFrame", UIParent)
-            test:SetFrameStrata("FULLSCREEN_DIALOG")
-            test:SetSize(360, 90)
-            test:SetPoint("CENTER", 0, 140)
-            local bg = test:CreateTexture(nil, "BACKGROUND")
-            bg:SetColorTexture(1, 0.2, 0.45, 1)
-            bg:SetAllPoints()
-            local label = test:CreateFontString(nil, "ARTWORK", "GameFontNormalLarge")
-            label:SetPoint("CENTER")
-            label:SetText("SOULBOUND: PRUEBA VISUAL")
-            test.label = label
-        end)
-        if not ok then Add("error prueba visual", err) end
-    end
-    if test then
-        test:Show()
-        local sample = (test.label and test.label.GetText) and test.label:GetText() or ""
-        Add("prueba visual", "mostrada (barra rosa); texto=" .. tostring(sample))
-    end
-    return lines
 end
 
 if ns then ns.UI = UI end

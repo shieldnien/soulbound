@@ -119,9 +119,7 @@ ns.UI.ShowProfile()
 ns.UI.Refresh()
 ns.UI.Toggle()
 
--- /sb prueba and /sb demo must not error
-local testLines = ns.UI.SelfTest()
-assert(type(testLines) == "table" and #testLines > 0, "self test returns lines")
+-- /sb demo flow must not error
 ns.Comm.SetDemoMode(true)
 ns.Comm.AddDemoNearby("Prueba")
 local key = ns.Protocol.NormalizeName("Prueba")
