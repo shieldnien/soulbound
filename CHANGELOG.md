@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.9.9] - 2026-12-29
+
+- Compatibilidad Forever/1.12: fallback de argumento de botón (`arg1`) en handlers de mouse del swipe.
+
 ## [0.9.8] - 2026-12-29
 
 - Swipe más fiable (captura por mouse down/up y drag) con indicador visual al activar; al soltar: izquierda = Like, derecha = Pasar.

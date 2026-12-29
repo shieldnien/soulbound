@@ -663,9 +663,11 @@ local function BuildUI()
     card:SetScript("OnDragStart", SwipeBegin)
     card:SetScript("OnDragStop", SwipeEnd)
     card:SetScript("OnMouseDown", function(self, button)
+        button = button or arg1
         if button == "LeftButton" then SwipeBegin(self) end
     end)
     card:SetScript("OnMouseUp", function(self, button)
+        button = button or arg1
         if button == "LeftButton" then SwipeEnd(self) end
     end)
 
