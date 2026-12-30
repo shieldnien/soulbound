@@ -4,7 +4,7 @@ Addon de **WoW Forever 1.60.1** (Interface `16001`) para conocer gente **que tie
 
 > **Cero anuncios:** el addon **no envía nada** a General, Comercio, `/say`, hermandad ni grupo, y tampoco lee el chat público. Detecta pasivamente quién tienes cerca (nombreplacas, objetivo y ratón) y solo habla **en privado, uno a uno, cuando tú pulsas un botón**.
 
-## Qué incluye (v0.9.24)
+## Qué incluye (v0.9.25)
 
 - **Descubrimiento por cercanía visual, sin mensajes automáticos**:
   - Escanea cada segundo las nombreplacas visibles, tu objetivo y el ratón para construir la lista «Cerca de ti». No emite ningún paquete mientras observas.
@@ -17,7 +17,7 @@ Addon de **WoW Forever 1.60.1** (Interface `16001`) para conocer gente **que tie
 
 ## Instalación en WoW Forever
 
-1. Descarga `Soulbound-0.9.24.zip` desde [Releases](../../releases) (o genera tu zip con `./scripts/package.sh`).
+1. Descarga `Soulbound-0.9.25.zip` desde [Releases](../../releases) (o genera tu zip con `./scripts/package.sh`).
 2. Extrae la carpeta `Soulbound` (la que contiene `Soulbound.toc`) en:
 
    ```

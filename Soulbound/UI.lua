@@ -611,7 +611,7 @@ local function SelectTab(tab)
         panel:SetShown(name == tab)
     end
     if panels.discover and panels.discover.status and panels.discover.status.SetShown then
-        panels.discover.status:SetShown(tab == "discover")
+        panels.discover.status:SetShown(true)
     end
     if tab == "discover" then RefreshDiscover()
     elseif tab == "likes" then RefreshLikes()
@@ -1051,6 +1051,37 @@ local function BuildUI()
     pChild:SetSize(300, 900)
     if pScroll.SetScrollChild then pScroll:SetScrollChild(pChild) end
     if pScroll.EnableMouseWheel then pScroll:EnableMouseWheel(true) end
+    local pBar = CreateFrame("Frame", nil, profile)
+    pBar:SetWidth(5)
+    pBar:SetPoint("TOPRIGHT", -1, -2)
+    pBar:SetPoint("BOTTOMRIGHT", -1, 2)
+    local pTrack = pBar:CreateTexture(nil, "BACKGROUND")
+    pTrack:SetAllPoints()
+    pTrack:SetColorTexture(0.12, 0.11, 0.10, 0.8)
+    local pThumb = pBar:CreateTexture(nil, "ARTWORK")
+    pThumb:SetSize(5, 30)
+    pThumb:SetPoint("TOP", pBar, "TOP", 0, 0)
+    pThumb:SetColorTexture(0.85, 0.72, 0.25, 0.85)
+
+    local function UpdateProfileScrollBar()
+        local viewH = (pScroll.GetHeight and pScroll:GetHeight()) or 1
+        local contentH = (pChild.GetHeight and pChild:GetHeight()) or 1
+        local maxScroll = math.max(0, contentH - viewH)
+        if maxScroll <= 0 then
+            if pBar.Hide then pBar:Hide() end
+            return
+        end
+        if pBar.Show then pBar:Show() end
+        local barH = (pBar.GetHeight and pBar:GetHeight()) or viewH
+        local thumbH = math.max(24, barH * (viewH / math.max(contentH, 1)))
+        if pThumb.SetHeight then pThumb:SetHeight(thumbH) end
+        local cur = (pScroll.GetVerticalScroll and pScroll:GetVerticalScroll()) or 0
+        local ratio = cur / maxScroll
+        local maxOffset = math.max(0, barH - thumbH)
+        if pThumb.ClearAllPoints then pThumb:ClearAllPoints() end
+        pThumb:SetPoint("TOP", pBar, "TOP", 0, -(maxOffset * ratio))
+    end
+
     pScroll:SetScript("OnMouseWheel", function(self, delta)
         local cur = (self.GetVerticalScroll and self:GetVerticalScroll()) or 0
         local maxH = math.max(0, ((pChild.GetHeight and pChild:GetHeight()) or 0) - ((self.GetHeight and self:GetHeight()) or 0))
@@ -1058,9 +1089,14 @@ local function BuildUI()
         if next < 0 then next = 0 end
         if next > maxH then next = maxH end
         if self.SetVerticalScroll then self:SetVerticalScroll(next) end
+        UpdateProfileScrollBar()
     end)
+    if pScroll.HookScript then
+        pScroll:HookScript("OnSizeChanged", function() UpdateProfileScrollBar() end)
+    end
     profile.scroll = pScroll
     profile.scrollChild = pChild
+    profile.UpdateScrollBar = UpdateProfileScrollBar
 
     profile.toggle = MakeFlatButton(pChild, "", 280, 30, { 0.16, 0.14, 0.12, 1 }, function()
         db.settings.shareProfile = not db.settings.shareProfile
@@ -1078,9 +1114,8 @@ local function BuildUI()
     if pCard.scroll and pCard.scroll.EnableMouseWheel then pCard.scroll:EnableMouseWheel(false) end
     profile.preview = pCard
 
-    local function MakeChip(parent, label, x, y, width)
+    local function MakeChip(parent, label, width)
         local b = MakeButton(parent, label, width, 24, nil, function() end, 11)
-        b:SetPoint("TOPLEFT", x, y)
         b._selected = false
         b.SetSelected = function(self, on)
             self._selected = on and true or false
@@ -1101,44 +1136,54 @@ local function BuildUI()
 
     local y = -44 - CARD_H - 16
     local lookingLabel = MakeText(pChild, L.LOOKING_FOR, 12, { 1, 0.82, 0, 1 })
-    lookingLabel:SetPoint("TOPLEFT", 12, y)
+    lookingLabel:SetPoint("TOP", 0, y)
+    lookingLabel:SetJustifyH("CENTER")
     y = y - 22
     profile.lookingForChips = {}
     local lookingOptions = { "Mazmorras", "Amigos", "Amor" }
-    local lx = 10
+    local lookingWidths = { ["Mazmorras"] = 96, ["Amigos"] = 84, ["Amor"] = 84 }
+    local totalL = 0
+    for _, opt in ipairs(lookingOptions) do totalL = totalL + (lookingWidths[opt] or 84) end
+    totalL = totalL + 8 * (#lookingOptions - 1)
+    local lx = (300 - totalL) / 2
     for _, opt in ipairs(lookingOptions) do
-        local w = (opt == "Mazmorras") and 96 or 84
-        local chip = MakeChip(pChild, opt, lx, y, w)
+        local w = lookingWidths[opt] or 84
+        local chip = MakeChip(pChild, opt, w)
+        chip:SetPoint("TOPLEFT", lx, y)
         profile.lookingForChips[opt] = chip
         lx = lx + w + 8
     end
     y = y - 36
 
     local interestsLabel = MakeText(pChild, L.INTERESTS, 12, { 1, 0.82, 0, 1 })
-    interestsLabel:SetPoint("TOPLEFT", 12, y)
+    interestsLabel:SetPoint("TOP", 0, y)
+    interestsLabel:SetJustifyH("CENTER")
     y = y - 22
     profile.interestsChips = {}
     local interestsOptions = { "Explorar", "Fashion", "RP", "PVP", "PVE", "Descanso" }
-    local ix, iy = 10, y
+    local rowW = 86 * 3 + 8 * 2
+    local ix, iy = (300 - rowW) / 2, y
     for i, opt in ipairs(interestsOptions) do
         local w = 86
-        local chip = MakeChip(pChild, opt, ix, iy, w)
+        local chip = MakeChip(pChild, opt, w)
+        chip:SetPoint("TOPLEFT", ix, iy)
         profile.interestsChips[opt] = chip
         ix = ix + w + 8
         if i == 3 then
-            ix = 10
+            ix = (300 - rowW) / 2
             iy = iy - 30
         end
     end
     y = iy - 40
 
     local bioLabel = MakeText(pChild, L.BIO_LABEL, 12, { 1, 0.82, 0, 1 })
-    bioLabel:SetPoint("TOPLEFT", 12, y)
+    bioLabel:SetPoint("TOP", 0, y)
+    bioLabel:SetJustifyH("CENTER")
     y = y - 4
 
     local bioBox = CreateFrame("EditBox", nil, pChild, BackdropTemplateMixin and "BackdropTemplate" or nil)
     bioBox:SetSize(280, 72)
-    bioBox:SetPoint("TOPLEFT", 10, y - 16)
+    bioBox:SetPoint("TOP", 0, y - 16)
     bioBox:SetAutoFocus(false)
     if bioBox.SetMultiLine then bioBox:SetMultiLine(true) end
     if bioBox.SetMaxLetters then bioBox:SetMaxLetters(240) end
@@ -1183,6 +1228,7 @@ local function BuildUI()
 
     local totalHeight = math.abs(y) + 50
     if pChild.SetHeight then pChild:SetHeight(totalHeight) end
+    if profile.UpdateScrollBar then profile.UpdateScrollBar() end
 
     mainFrame:Hide()
     SelectTab("discover")

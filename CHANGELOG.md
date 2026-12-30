@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.9.25] - 2026-12-29
+
+- Perfil: elementos centrados (etiquetas, chips y campos).
+- La zona se muestra siempre bajo el título del addon (no solo en Descubrir).
+- Barra de scroll visual en la pestaña Perfil.
+
 ## [0.9.24] - 2026-12-29
 
 - Perfil: la tarjeta propia usa el mismo diseño que Descubrir y se rellena con tus datos.
