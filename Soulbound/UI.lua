@@ -118,25 +118,27 @@ local function MakeFlatButton(parent, label, width, height, color, onClick, smal
     return MakeButton(parent, label, width, height, color, onClick, small)
 end
 
-local function MakeEditBox(parent, label, width, hint)
+local function MakeEditBox(parent, label, width, hint, maxLen, height)
+    local boxHeight = height or 24
     local container = CreateFrame("Frame", nil, parent)
-    container:SetSize(width, 52)
+    container:SetSize(width, boxHeight + 28)
 
     local caption = MakeText(container, label, 12, COLORS.muted)
     caption:SetPoint("TOPLEFT", 0, 0)
 
     local box = CreateFrame("EditBox", nil, container)
-    box:SetSize(width, 24)
+    box:SetSize(width, boxHeight)
     box:SetPoint("TOPLEFT", 0, -18)
     box:SetAutoFocus(false)
-    box:SetMaxLetters(100)
+    box:SetMaxLetters(maxLen or 100)
     box:SetTextInsets(6, 6, 4, 4)
+    if box.SetMultiLine then box:SetMultiLine(boxHeight > 30) end
     Solid(box, "BACKGROUND", { 0.05, 0.04, 0.08, 0.95 })
     if hint and type(box.SetHintText) == "function" then
         box:SetHintText(hint)
     end
-    box:SetScript("OnEscapePressed", function() box:ClearFocus() end)
-    box:SetScript("OnEnterPressed", function() box:ClearFocus() end)
+    box:SetScript("OnEscapePressed", function(self) self:ClearFocus() end)
+    box:SetScript("OnEnterPressed", function(self) if not self:IsMultiLine() then self:ClearFocus() end end)
     return box
 end
 
@@ -536,9 +538,31 @@ local function RefreshProfile()
     local on = db.settings.shareProfile
     panel.toggle.label:SetText((on and "[X] " or "[ ] ") .. L.SHARE_PROFILE)
     panel.toggle.label:SetTextColor(on and 0.45 or 0.75, on and 1 or 0.45, on and 0.55 or 0.45, 1)
-    panel.bio:SetText(db.profile.bio or "")
-    panel.interests:SetText(db.profile.interests or "")
-    panel.lookingFor:SetText(db.profile.lookingFor or "")
+
+    local function parseSelected(str)
+        local set = {}
+        for part in tostring(str or ""):gmatch("[^,]+") do
+            local v = part:gsub("^%s+", ""):gsub("%s+$", "")
+            if v ~= "" then set[v] = true end
+        end
+        return set
+    end
+
+    local lookingSet = parseSelected(db.profile.lookingFor)
+    if panel.lookingForChips then
+        for opt, chip in pairs(panel.lookingForChips) do
+            if chip.SetSelected then chip:SetSelected(lookingSet[opt] == true) end
+        end
+    end
+    local interestsSet = parseSelected(db.profile.interests)
+    if panel.interestsChips then
+        for opt, chip in pairs(panel.interestsChips) do
+            if chip.SetSelected then chip:SetSelected(interestsSet[opt] == true) end
+        end
+    end
+    if panel.bio and panel.bio.SetText then
+        panel.bio:SetText(db.profile.bio or "")
+    end
 
     local preview = panel.preview
     if not preview then return end
@@ -547,7 +571,6 @@ local function RefreshProfile()
     preview.title:SetText(string.format("%s  · %s %s", myName, L.LEVEL, tostring(p.level or "?")))
     if SetClassIconTexture then SetClassIconTexture(preview.classIcon, p) end
     if SetFactionIcon then SetFactionIcon(preview.factionIcon, p.faction) end
-    -- position icons next to name in compact card
     if preview.factionIcon and preview.factionIcon.ClearAllPoints then
         preview.factionIcon:ClearAllPoints()
         preview.factionIcon:SetPoint("TOPLEFT", 104, -32)
@@ -1022,7 +1045,25 @@ local function BuildUI()
     profile:Hide()
     panels.profile = profile
 
-    profile.toggle = MakeFlatButton(profile, "", 280, 30, { 0.16, 0.14, 0.12, 1 }, function()
+    local pScroll = CreateFrame("ScrollFrame", nil, profile)
+    pScroll:SetPoint("TOPLEFT", 0, 0)
+    pScroll:SetPoint("BOTTOMRIGHT", -4, 0)
+    local pChild = CreateFrame("Frame", nil, pScroll)
+    pChild:SetSize(300, 560)
+    if pScroll.SetScrollChild then pScroll:SetScrollChild(pChild) end
+    if pScroll.EnableMouseWheel then pScroll:EnableMouseWheel(true) end
+    pScroll:SetScript("OnMouseWheel", function(self, delta)
+        local cur = (self.GetVerticalScroll and self:GetVerticalScroll()) or 0
+        local maxH = math.max(0, ((pChild.GetHeight and pChild:GetHeight()) or 0) - ((self.GetHeight and self:GetHeight()) or 0))
+        local next = cur - (delta * 28)
+        if next < 0 then next = 0 end
+        if next > maxH then next = maxH end
+        if self.SetVerticalScroll then self:SetVerticalScroll(next) end
+    end)
+    profile.scroll = pScroll
+    profile.scrollChild = pChild
+
+    profile.toggle = MakeFlatButton(pChild, "", 280, 30, { 0.16, 0.14, 0.12, 1 }, function()
         db.settings.shareProfile = not db.settings.shareProfile
         RefreshProfile()
     end)
@@ -1032,8 +1073,8 @@ local function BuildUI()
     profile.toggle:SetPoint("TOP", 0, -8)
 
     -- Player preview card
-    local pCard = MakePanel(profile, 280, 126, { 0.10, 0.09, 0.12, 1 })
-    pCard:SetPoint("TOP", 0, -42)
+    local pCard = MakePanel(pChild, 280, 126, { 0.10, 0.09, 0.12, 1 })
+    pCard:SetPoint("TOP", 0, -44)
     profile.preview = pCard
 
     local pPortrait = pCard:CreateTexture(nil, "ARTWORK")
@@ -1071,21 +1112,112 @@ local function BuildUI()
     pCard.bio:SetPoint("BOTTOMRIGHT", -10, 6)
     pCard.bio:SetJustifyH("LEFT")
 
-    profile.lookingFor = MakeEditBox(profile, L.LOOKING_FOR_LABEL, 280, L.LOOKING_FOR_LABEL)
-    profile.lookingFor:SetPoint("TOP", 0, -174)
-    profile.interests = MakeEditBox(profile, L.INTERESTS_LABEL, 280, L.INTERESTS_LABEL)
-    profile.interests:SetPoint("TOP", 0, -228)
-    profile.bio = MakeEditBox(profile, L.BIO_LABEL, 280, L.BIO_LABEL)
-    profile.bio:SetPoint("TOP", 0, -282)
+    local function MakeChip(parent, label, x, y, width)
+        local b = MakeButton(parent, label, width, 24, nil, function() end, 11)
+        b:SetPoint("TOPLEFT", x, y)
+        b._selected = false
+        b.SetSelected = function(self, on)
+            self._selected = on and true or false
+            if self.label and self.label.SetTextColor then
+                if self._selected then
+                    self.label:SetTextColor(1, 0.88, 0.35, 1)
+                else
+                    self.label:SetTextColor(0.8, 0.8, 0.8, 1)
+                end
+            end
+        end
+        b:SetScript("OnClick", function(self)
+            self:SetSelected(not self._selected)
+        end)
+        b:SetSelected(false)
+        return b
+    end
 
-    profile.save = MakeFlatButton(profile, L.SAVE, 140, 30, { 0.45, 0.16, 0.26, 1 }, function()
-        db.profile.lookingFor = Protocol.Sanitize(profile.lookingFor:GetText(), 40)
-        db.profile.interests = Protocol.Sanitize(profile.interests:GetText(), 40)
-        db.profile.bio = Protocol.Sanitize(profile.bio:GetText(), 100)
+    local y = -182
+    local lookingLabel = MakeText(pChild, L.LOOKING_FOR, 12, { 1, 0.82, 0, 1 })
+    lookingLabel:SetPoint("TOPLEFT", 12, y)
+    y = y - 22
+    profile.lookingForChips = {}
+    local lookingOptions = { "Mazmorras", "Amigos", "Amor" }
+    local lx = 10
+    for _, opt in ipairs(lookingOptions) do
+        local w = (opt == "Mazmorras") and 96 or 84
+        local chip = MakeChip(pChild, opt, lx, y, w)
+        profile.lookingForChips[opt] = chip
+        lx = lx + w + 8
+    end
+    y = y - 36
+
+    local interestsLabel = MakeText(pChild, L.INTERESTS, 12, { 1, 0.82, 0, 1 })
+    interestsLabel:SetPoint("TOPLEFT", 12, y)
+    y = y - 22
+    profile.interestsChips = {}
+    local interestsOptions = { "Explorar", "Fashion", "RP", "PVP", "PVE", "Descanso" }
+    local ix, iy = 10, y
+    for i, opt in ipairs(interestsOptions) do
+        local w = 86
+        local chip = MakeChip(pChild, opt, ix, iy, w)
+        profile.interestsChips[opt] = chip
+        ix = ix + w + 8
+        if i == 3 then
+            ix = 10
+            iy = iy - 30
+        end
+    end
+    y = iy - 40
+
+    local bioLabel = MakeText(pChild, L.BIO_LABEL, 12, { 1, 0.82, 0, 1 })
+    bioLabel:SetPoint("TOPLEFT", 12, y)
+    y = y - 4
+
+    local bioBox = CreateFrame("EditBox", nil, pChild, BackdropTemplateMixin and "BackdropTemplate" or nil)
+    bioBox:SetSize(280, 72)
+    bioBox:SetPoint("TOPLEFT", 10, y - 16)
+    bioBox:SetAutoFocus(false)
+    if bioBox.SetMultiLine then bioBox:SetMultiLine(true) end
+    if bioBox.SetMaxLetters then bioBox:SetMaxLetters(240) end
+    if bioBox.SetTextInsets then bioBox:SetTextInsets(8, 8, 8, 8) end
+    if bioBox.SetFontObject then bioBox:SetFontObject(GameFontHighlightSmall) end
+    if bioBox.SetBackdrop then
+        pcall(function()
+            bioBox:SetBackdrop({
+                bgFile = "Interface\\ChatFrame\\ChatFrameBackground",
+                edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border",
+                tile = true, tileSize = 16, edgeSize = 12,
+                insets = { left = 3, right = 3, top = 3, bottom = 3 },
+            })
+            bioBox:SetBackdropColor(0.05, 0.04, 0.08, 0.95)
+            bioBox:SetBackdropBorderColor(0.6, 0.58, 0.52, 0.9)
+        end)
+    else
+        Solid(bioBox, "BACKGROUND", { 0.05, 0.04, 0.08, 0.95 })
+    end
+    bioBox:SetScript("OnEscapePressed", function(self) self:ClearFocus() end)
+    profile.bio = bioBox
+
+    y = y - 16 - 72 - 16
+    profile.save = MakeFlatButton(pChild, L.SAVE, 160, 30, { 0.45, 0.16, 0.26, 1 }, function()
+        local selectedLooking = {}
+        for _, opt in ipairs(lookingOptions) do
+            local chip = profile.lookingForChips and profile.lookingForChips[opt]
+            if chip and chip._selected then selectedLooking[#selectedLooking + 1] = opt end
+        end
+        local selectedInterests = {}
+        for _, opt in ipairs(interestsOptions) do
+            local chip = profile.interestsChips and profile.interestsChips[opt]
+            if chip and chip._selected then selectedInterests[#selectedInterests + 1] = opt end
+        end
+        db.profile.lookingFor = Protocol.Sanitize(table.concat(selectedLooking, ", "), 40)
+        db.profile.interests = Protocol.Sanitize(table.concat(selectedInterests, ", "), 40)
+        db.profile.bio = Protocol.Sanitize(profile.bio:GetText() or "", 240)
         if RefreshProfile then RefreshProfile() end
         print("|cffFF6B9DSoulbound:|r", L.PROFILE_SAVED)
     end)
-    profile.save:SetPoint("TOP", 0, -340)
+    profile.save:SetPoint("TOP", 0, y)
+
+    local totalHeight = math.abs(y) + 50
+    if pChild.SetHeight then pChild:SetHeight(totalHeight) end
+
     mainFrame:Hide()
     SelectTab("discover")
 end

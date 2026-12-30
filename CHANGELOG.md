@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.9.23] - 2026-12-29
+
+- Perfil rediseñado: opciones seleccionables para Busco (Mazmorras/Amigos/Amor) e Intereses (Explorar/Fashion/RP/PVP/PVE/Descanso).
+- Sobre mí como texto libre (máx. 240 caracteres).
+- Pestaña Perfil con scroll.
+
 ## [0.9.22] - 2026-12-29
 
 - Perfil: campos editables (Busco/Intereses/Sobre mí) visibles y recolocados junto a la vista previa de tarjeta.
