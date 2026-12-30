@@ -317,14 +317,16 @@ end
 local function RefreshDiscover()
     BuildCandidateOrder()
     local panel = panels.discover
+    local front = panel.front or panel
 
     local zone = ns.Comm.GetCurrentZone()
     panel.status:SetText(zone ~= "" and zone or "-")
 
     if #candidateOrder == 0 then
         currentCandidate = nil
+        panel._shownKey = nil
         panel.empty:Show()
-        panel.card:Hide()
+        if panel.card then panel.card:Hide() end
         for _, s in ipairs(panel.stack or {}) do s:Hide() end
         return
     end
@@ -332,49 +334,10 @@ local function RefreshDiscover()
     currentCandidate = candidateOrder[1]
     local p = currentCandidate.profile
     panel.empty:Hide()
-    panel.card:Show()
+    if panel.card then panel.card:Show() end
     if panel.ResetCardPosition then panel.ResetCardPosition() end
-    if panel.stack then
-        local hasNext = #candidateOrder >= 2
-        panel.stack[1]:SetShown(hasNext)
-        panel.stack[2]:SetShown(#candidateOrder >= 3)
-        local s1 = panel.stack[1]
-        if hasNext and s1 and s1.title then
-            local nextC = candidateOrder[2]
-            local np = nextC.profile
-            ShowCardModel(s1, nextC)
-            if np then
-                s1.title:SetText(string.format("%s  ·  %s %s", np.name or nextC.name, L.LEVEL, tostring(np.level or "?")))
-                local details = { np.race, np.class, np.faction }
-                local line = ""
-                for _, part in ipairs(details) do
-                    if part and part ~= "" then line = line == "" and part or (line .. " · " .. part) end
-                end
-                if np.guild and np.guild ~= "" then line = line .. "\n<" .. np.guild .. ">" end
-                s1.details:SetText(line)
-                s1.looking:SetText(L.LOOKING_FOR .. ": " .. ((np.lookingFor and np.lookingFor ~= "") and np.lookingFor or "—"))
-                s1.interests:SetText(L.INTERESTS .. ": " .. ((np.interests and np.interests ~= "") and np.interests or "—"))
-                s1.bio:SetText(np.bio or "")
-            else
-                s1.title:SetText(nextC.name)
-                s1.details:SetText("")
-                s1.looking:SetText("")
-                s1.interests:SetText("")
-                s1.bio:SetText("")
-            end
-        elseif s1 and s1.title then
-            if s1.model then s1.model:Hide() end
-            s1.modelKey = nil
-            s1.title:SetText("")
-            s1.details:SetText("")
-            s1.looking:SetText("")
-            s1.interests:SetText("")
-            s1.bio:SetText("")
-        end
-    end
 
     ShowCardModel(panel, currentCandidate)
-    local front = panel.front or panel
     if p then
         panel.title:SetText(string.format("%s  · %s %s", p.name or currentCandidate.name, L.LEVEL, tostring(p.level or "?")))
         if SetClassIconTexture then SetClassIconTexture(panel.classIcon, p) end
@@ -397,8 +360,12 @@ local function RefreshDiscover()
         front._interestsText = ""
         front._bioText = L.NAMEPLATE_HINT
     end
+
+    local newKey = currentCandidate.key
+    local changed = panel._shownKey ~= newKey
+    panel._shownKey = newKey
     if front.LayoutText then front:LayoutText() end
-    if panel.scroll and panel.scroll.Reset then panel.scroll:Reset() end
+    if changed and front.scroll and front.scroll.Reset then front.scroll:Reset() end
 
     if panel.stack then
         local hasNext = #candidateOrder >= 2
@@ -408,6 +375,9 @@ local function RefreshDiscover()
         if hasNext and s1 and s1.title then
             local nextC = candidateOrder[2]
             local np = nextC.profile
+            local nextKey = nextC.key
+            local nextChanged = s1._shownKey ~= nextKey
+            s1._shownKey = nextKey
             ShowCardModel(s1, nextC)
             if np then
                 s1.title:SetText(string.format("%s  · %s %s", np.name or nextC.name, L.LEVEL, tostring(np.level or "?")))
@@ -432,10 +402,11 @@ local function RefreshDiscover()
                 s1._bioText = ""
             end
             if s1.LayoutText then s1:LayoutText() end
-            if s1.scroll and s1.scroll.Reset then s1.scroll:Reset() end
+            if nextChanged and s1.scroll and s1.scroll.Reset then s1.scroll:Reset() end
         elseif s1 and s1.title then
             if s1.model then s1.model:Hide() end
             s1.modelKey = nil
+            s1._shownKey = nil
             if s1.classIcon and s1.classIcon.Hide then s1.classIcon:Hide() end
             if s1.factionIcon and s1.factionIcon.Hide then s1.factionIcon:Hide() end
             s1.title:SetText("")
@@ -989,7 +960,6 @@ local function BuildUI()
                 if total < 260 then total = 260 end
                 if self.SetHeight then self:SetHeight(total) end
             end
-            if self.scroll and self.scroll.Reset then self.scroll:Reset() end
         end
     end
 
@@ -1188,7 +1158,7 @@ local function BuildUI()
     pScroll:SetPoint("TOPLEFT", 0, 0)
     pScroll:SetPoint("BOTTOMRIGHT", -20, 44)
     local pChild = CreateFrame("Frame", nil, pScroll)
-    pChild:SetSize(280, 1000)
+    pChild:SetSize(284, 1000)
     if pScroll.SetScrollChild then pScroll:SetScrollChild(pChild) end
     if pScroll.EnableMouseWheel then pScroll:EnableMouseWheel(true) end
 

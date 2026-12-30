@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.9.28] - 2026-12-29
+
+- Perfil: ajuste de centrado del contenido dentro del contenedor con scroll.
+- Descubrir: el scroll de la tarjeta ya no se reinicia al refrescar mientras ves la misma tarjeta.
+
 ## [0.9.27] - 2026-12-29
 
 - Perfil: Guardar fuera del scroll (fijo abajo), y "Compartir mi perfil" al final del contenido.
