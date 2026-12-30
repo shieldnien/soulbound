@@ -571,23 +571,18 @@ local function RefreshProfile()
     preview.title:SetText(string.format("%s  · %s %s", myName, L.LEVEL, tostring(p.level or "?")))
     if SetClassIconTexture then SetClassIconTexture(preview.classIcon, p) end
     if SetFactionIcon then SetFactionIcon(preview.factionIcon, p.faction) end
-    if preview.factionIcon and preview.factionIcon.ClearAllPoints then
-        preview.factionIcon:ClearAllPoints()
-        preview.factionIcon:SetPoint("TOPLEFT", 104, -32)
-    end
-    if preview.classIcon and preview.classIcon.ClearAllPoints then
-        preview.classIcon:ClearAllPoints()
-        preview.classIcon:SetPoint("TOPLEFT", 126, -32)
-    end
+    PositionTitleIcons(preview)
 
     local lines = {}
     if p.race and p.race ~= "" then lines[#lines+1] = p.race end
     if p.zone and p.zone ~= "" then lines[#lines+1] = p.zone end
     if p.guild and p.guild ~= "" then lines[#lines+1] = "<" .. p.guild .. ">" end
-    preview.details:SetText(table.concat(lines, "\n"))
-
-    local bio = (db.profile and db.profile.bio) or p.bio or ""
-    preview.bio:SetText(bio)
+    preview._detailsText = table.concat(lines, "\n")
+    preview._lookingText = L.LOOKING_FOR .. ": " .. ((p.lookingFor and p.lookingFor ~= "") and p.lookingFor or "—")
+    preview._interestsText = L.INTERESTS .. ": " .. ((p.interests and p.interests ~= "") and p.interests or "—")
+    preview._bioText = (db.profile and db.profile.bio) or p.bio or ""
+    if preview.LayoutText then preview:LayoutText() end
+    if preview.scroll and preview.scroll.Reset then preview.scroll:Reset() end
 
     -- portrait: show player
     local fakeCandidate = { key = "player", name = myName, profile = p, source = "DEMO" }
@@ -614,6 +609,9 @@ local function SelectTab(tab)
     end
     for name, panel in pairs(panels) do
         panel:SetShown(name == tab)
+    end
+    if panels.discover and panels.discover.status and panels.discover.status.SetShown then
+        panels.discover.status:SetShown(tab == "discover")
     end
     if tab == "discover" then RefreshDiscover()
     elseif tab == "likes" then RefreshLikes()
@@ -654,6 +652,10 @@ local function BuildUI()
     local title = MakeText(mainFrame, L.ADDON_TITLE, 13, { 1, 0.82, 0, 1 })
     title:SetPoint("TOP", header, "TOP", 0, -14)
     title:SetJustifyH("CENTER")
+
+    local zoneText = MakeText(mainFrame, "", 13, { 1, 0.82, 0, 1 })
+    zoneText:SetPoint("TOP", 0, -34)
+    zoneText:SetJustifyH("CENTER")
 
     -- Drag handle: only the title area moves the window (keeps card drag free).
     local titleDrag = CreateFrame("Frame", nil, mainFrame)
@@ -699,10 +701,7 @@ local function BuildUI()
     discover:SetAllPoints()
     discover:Hide()
     panels.discover = discover
-    discover.status = MakeText(discover, "", 13, { 1, 0.82, 0, 1 })
-    discover.status:SetPoint("TOPLEFT", 12, -8)
-    discover.status:SetPoint("TOPRIGHT", -12, -8)
-    discover.status:SetJustifyH("CENTER")
+    discover.status = zoneText
     discover.empty = MakeText(discover, L.NO_CANDIDATES, 13, COLORS.muted)
     discover.empty:SetPoint("LEFT", 24, 0)
     discover.empty:SetPoint("RIGHT", -24, 0)
@@ -1049,7 +1048,7 @@ local function BuildUI()
     pScroll:SetPoint("TOPLEFT", 0, 0)
     pScroll:SetPoint("BOTTOMRIGHT", -4, 0)
     local pChild = CreateFrame("Frame", nil, pScroll)
-    pChild:SetSize(300, 560)
+    pChild:SetSize(300, 900)
     if pScroll.SetScrollChild then pScroll:SetScrollChild(pChild) end
     if pScroll.EnableMouseWheel then pScroll:EnableMouseWheel(true) end
     pScroll:SetScript("OnMouseWheel", function(self, delta)
@@ -1072,45 +1071,12 @@ local function BuildUI()
     profile.toggle.label:SetPoint("CENTER", 0, 0)
     profile.toggle:SetPoint("TOP", 0, -8)
 
-    -- Player preview card
-    local pCard = MakePanel(pChild, 280, 126, { 0.10, 0.09, 0.12, 1 })
+    -- Player preview card (same as discover)
+    local pCard = MakePanel(pChild, CARD_W, CARD_H, { 0.10, 0.09, 0.12, 1 })
     pCard:SetPoint("TOP", 0, -44)
+    SetupCardContent(pCard)
+    if pCard.scroll and pCard.scroll.EnableMouseWheel then pCard.scroll:EnableMouseWheel(false) end
     profile.preview = pCard
-
-    local pPortrait = pCard:CreateTexture(nil, "ARTWORK")
-    pPortrait:SetSize(84, 84)
-    pPortrait:SetPoint("TOPLEFT", 10, -10)
-    pPortrait:Hide()
-    pCard.model = pPortrait
-    local pBg = pCard:CreateTexture(nil, "BORDER")
-    pBg:SetPoint("TOPLEFT", 10, -10)
-    pBg:SetSize(84, 84)
-    pBg:SetColorTexture(0, 0, 0, 1)
-    pCard.modelBg = pBg
-
-    pCard.title = MakeText(pCard, "", 14, { 1, 0.88, 0.45, 1 })
-    pCard.title:SetPoint("TOPLEFT", 104, -12)
-    pCard.title:SetPoint("TOPRIGHT", -10, -12)
-    pCard.title:SetJustifyH("LEFT")
-
-    pCard.factionIcon = pCard:CreateTexture(nil, "ARTWORK")
-    pCard.factionIcon:SetSize(16, 16)
-    pCard.factionIcon:SetPoint("TOPLEFT", 104, -32)
-    pCard.factionIcon:Hide()
-    pCard.classIcon = pCard:CreateTexture(nil, "ARTWORK")
-    pCard.classIcon:SetSize(16, 16)
-    pCard.classIcon:SetPoint("TOPLEFT", 124, -32)
-    pCard.classIcon:Hide()
-
-    pCard.details = MakeText(pCard, "", 11, COLORS.muted)
-    pCard.details:SetPoint("TOPLEFT", 104, -52)
-    pCard.details:SetPoint("TOPRIGHT", -10, -52)
-    pCard.details:SetJustifyH("LEFT")
-
-    pCard.bio = MakeText(pCard, "", 10, { 0.88, 0.85, 0.80, 1 })
-    pCard.bio:SetPoint("TOPLEFT", 10, -96)
-    pCard.bio:SetPoint("BOTTOMRIGHT", -10, 6)
-    pCard.bio:SetJustifyH("LEFT")
 
     local function MakeChip(parent, label, x, y, width)
         local b = MakeButton(parent, label, width, 24, nil, function() end, 11)
@@ -1133,7 +1099,7 @@ local function BuildUI()
         return b
     end
 
-    local y = -182
+    local y = -44 - CARD_H - 16
     local lookingLabel = MakeText(pChild, L.LOOKING_FOR, 12, { 1, 0.82, 0, 1 })
     lookingLabel:SetPoint("TOPLEFT", 12, y)
     y = y - 22

@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.9.24] - 2026-12-29
+
+- Perfil: la tarjeta propia usa el mismo diseño que Descubrir y se rellena con tus datos.
+- La zona se muestra fuera del contenedor, bajo el título del addon.
+- Guardar actualiza Busco/Intereses/Sobre mí en la tarjeta.
+
 ## [0.9.23] - 2026-12-29
 
 - Perfil rediseñado: opciones seleccionables para Busco (Mazmorras/Amigos/Amor) e Intereses (Explorar/Fashion/RP/PVP/PVE/Descanso).
