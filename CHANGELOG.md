@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.9.26] - 2026-12-29
+
+- Scrollbar con controles (arriba/abajo + arrastre) en Perfil y dentro de las tarjetas.
+- La tarjeta de Mi Perfil ya no usa scroll interno: se estira según el contenido.
+
 ## [0.9.25] - 2026-12-29
 
 - Perfil: elementos centrados (etiquetas, chips y campos).

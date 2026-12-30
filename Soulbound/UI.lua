@@ -587,6 +587,8 @@ local function RefreshProfile()
     -- portrait: show player
     local fakeCandidate = { key = "player", name = myName, profile = p, source = "DEMO" }
     if ShowCardModel then ShowCardModel(preview, fakeCandidate) end
+
+    if panel.LayoutProfile then panel.LayoutProfile() end
 end
 
 local function SelectTab(tab)
@@ -714,31 +716,148 @@ local function BuildUI()
     local CARD_W = 300
     local PORTRAIT = 128
 
-    local function MakeScrollArea(parent, top, bottom)
+    local function MakeScrollArea(parent, top, bottom, opts)
+        opts = opts or {}
+        local rightInset = opts.withBar and 28 or 10
         local scroll = CreateFrame("ScrollFrame", nil, parent)
         scroll:SetPoint("TOPLEFT", 10, top)
-        scroll:SetPoint("BOTTOMRIGHT", -10, bottom)
+        scroll:SetPoint("BOTTOMRIGHT", -rightInset, bottom)
         local child = CreateFrame("Frame", nil, scroll)
         local w = (parent.GetWidth and parent:GetWidth()) or CARD_W
-        if child.SetSize then child:SetSize(w - 20, 200) end
+        if child.SetSize then child:SetSize(w - (10 + rightInset), 200) end
         if scroll.SetScrollChild then scroll:SetScrollChild(child) end
         if scroll.EnableMouseWheel then scroll:EnableMouseWheel(true) end
+
+        local bar, upBtn, downBtn, thumb
+        local function GetMaxScroll()
+            local viewH = (scroll.GetHeight and scroll:GetHeight()) or 0
+            local contentH = (child.GetHeight and child:GetHeight()) or 0
+            return math.max(0, contentH - viewH)
+        end
+        local function UpdateBar()
+            if not bar then return end
+            local maxScroll = GetMaxScroll()
+            if maxScroll <= 0 then
+                if bar.Hide then bar:Hide() end
+                return
+            end
+            if bar.Show then bar:Show() end
+            local barH = (bar.GetHeight and bar:GetHeight()) or 0
+            local trackH = math.max(1, barH - 32)
+            local viewH = (scroll.GetHeight and scroll:GetHeight()) or 1
+            local contentH = (child.GetHeight and child:GetHeight()) or 1
+            local thumbH = math.max(18, math.floor(trackH * (viewH / math.max(contentH, 1))))
+            if thumb and thumb.SetHeight then thumb:SetHeight(thumbH) end
+            local cur = (scroll.GetVerticalScroll and scroll:GetVerticalScroll()) or 0
+            local ratio = (maxScroll > 0) and (cur / maxScroll) or 0
+            local maxOffset = math.max(0, trackH - thumbH)
+            if thumb and thumb.ClearAllPoints then
+                thumb:ClearAllPoints()
+                thumb:SetPoint("TOP", bar, "TOP", 0, -(16 + (maxOffset * ratio)))
+            end
+        end
+
+        if opts.withBar then
+            bar = CreateFrame("Frame", nil, parent)
+            bar:SetWidth(16)
+            bar:SetPoint("TOPRIGHT", -6, top)
+            bar:SetPoint("BOTTOMRIGHT", -6, bottom)
+            local track = bar:CreateTexture(nil, "BACKGROUND")
+            track:SetPoint("TOPLEFT", 3, -16)
+            track:SetPoint("BOTTOMRIGHT", -3, 16)
+            track:SetColorTexture(0.10, 0.10, 0.10, 0.7)
+
+            upBtn = CreateFrame("Button", nil, bar)
+            upBtn:SetSize(16, 16)
+            upBtn:SetPoint("TOP", bar, "TOP", 0, 0)
+            local upTex = upBtn:CreateTexture(nil, "ARTWORK")
+            upTex:SetAllPoints()
+            if not SetTextureSafe(upTex, "Interface\\Buttons\\UI-ScrollBar-ScrollUpButton-Up") then
+                upTex:SetColorTexture(0.6, 0.55, 0.3, 0.9)
+            end
+            upBtn:SetScript("OnClick", function()
+                local cur = (scroll.GetVerticalScroll and scroll:GetVerticalScroll()) or 0
+                local next = math.max(0, cur - 24)
+                if scroll.SetVerticalScroll then scroll:SetVerticalScroll(next) end
+                UpdateBar()
+            end)
+
+            downBtn = CreateFrame("Button", nil, bar)
+            downBtn:SetSize(16, 16)
+            downBtn:SetPoint("BOTTOM", bar, "BOTTOM", 0, 0)
+            local downTex = downBtn:CreateTexture(nil, "ARTWORK")
+            downTex:SetAllPoints()
+            if not SetTextureSafe(downTex, "Interface\\Buttons\\UI-ScrollBar-ScrollDownButton-Up") then
+                downTex:SetColorTexture(0.6, 0.55, 0.3, 0.9)
+            end
+            downBtn:SetScript("OnClick", function()
+                local cur = (scroll.GetVerticalScroll and scroll:GetVerticalScroll()) or 0
+                local next = math.min(GetMaxScroll(), cur + 24)
+                if scroll.SetVerticalScroll then scroll:SetVerticalScroll(next) end
+                UpdateBar()
+            end)
+
+            thumb = CreateFrame("Button", nil, bar)
+            thumb:SetSize(16, 24)
+            thumb:SetPoint("TOP", bar, "TOP", 0, -16)
+            local thumbTex = thumb:CreateTexture(nil, "ARTWORK")
+            thumbTex:SetPoint("TOPLEFT", 2, 0)
+            thumbTex:SetPoint("BOTTOMRIGHT", -2, 0)
+            if not SetTextureSafe(thumbTex, "Interface\\Buttons\\UI-ScrollBar-Knob") then
+                thumbTex:SetColorTexture(0.85, 0.72, 0.25, 0.85)
+            end
+            thumb:EnableMouse(true)
+            thumb:RegisterForDrag("LeftButton")
+            thumb:SetScript("OnDragStart", function(self)
+                local _, startY = 0, 0
+                if type(GetCursorPosition) == "function" then _, startY = GetCursorPosition() end
+                local scale = (self.GetEffectiveScale and self:GetEffectiveScale()) or (UIParent and UIParent:GetEffectiveScale()) or 1
+                startY = startY / scale
+                local startScroll = (scroll.GetVerticalScroll and scroll:GetVerticalScroll()) or 0
+                self:SetScript("OnUpdate", function()
+                    local _, y = 0, 0
+                    if type(GetCursorPosition) == "function" then _, y = GetCursorPosition() end
+                    local s = (self.GetEffectiveScale and self:GetEffectiveScale()) or (UIParent and UIParent:GetEffectiveScale()) or 1
+                    y = y / s
+                    local deltaY = startY - y
+                    local barH = (bar.GetHeight and bar:GetHeight()) or 1
+                    local trackH = math.max(1, barH - 32 - ((thumb.GetHeight and thumb:GetHeight()) or 24))
+                    local maxScroll = GetMaxScroll()
+                    if maxScroll <= 0 or trackH <= 0 then return end
+                    local newScroll = startScroll + (deltaY / trackH) * maxScroll
+                    if newScroll < 0 then newScroll = 0 end
+                    if newScroll > maxScroll then newScroll = maxScroll end
+                    if scroll.SetVerticalScroll then scroll:SetVerticalScroll(newScroll) end
+                    UpdateBar()
+                end)
+            end)
+            thumb:SetScript("OnDragStop", function(self)
+                self:SetScript("OnUpdate", nil)
+            end)
+            scroll._bar = bar
+        end
+
         scroll:SetScript("OnMouseWheel", function(self, delta)
             local cur = (self.GetVerticalScroll and self:GetVerticalScroll()) or 0
-            local maxH = math.max(0, ((child.GetHeight and child:GetHeight()) or 0) - ((self.GetHeight and self:GetHeight()) or 0))
+            local maxH = GetMaxScroll()
             local next = cur - (delta * 24)
             if next < 0 then next = 0 end
             if next > maxH then next = maxH end
             if self.SetVerticalScroll then self:SetVerticalScroll(next) end
+            UpdateBar()
         end)
         scroll.child = child
+        scroll.UpdateBar = UpdateBar
         scroll.Reset = function(self)
             if self.SetVerticalScroll then self:SetVerticalScroll(0) end
+            UpdateBar()
         end
+        UpdateBar()
         return scroll
     end
 
-    local function SetupCardContent(card)
+    local function SetupCardContent(card, opts)
+        opts = opts or {}
         local portrait = card:CreateTexture(nil, "ARTWORK")
         portrait:SetSize(128, 128)
         portrait:SetPoint("TOP", 0, -8)
@@ -792,27 +911,41 @@ local function BuildUI()
         divider:SetColorTexture(0.85, 0.72, 0.25, 0.18)
         card.divider = divider
 
-        local scroll = MakeScrollArea(card, -(8 + 128 + 86), 8)
-        card.scroll = scroll
-        local child = scroll.child
+        local bodyTop = -(8 + 128 + 86)
+        local contentParent = card
+        local scroll = nil
+        if not opts.stretch then
+            scroll = MakeScrollArea(card, bodyTop, 8, { withBar = true })
+            contentParent = scroll.child
+            card.scroll = scroll
+        else
+            local body = CreateFrame("Frame", nil, card)
+            body:SetPoint("TOPLEFT", 10, bodyTop)
+            body:SetPoint("TOPRIGHT", -10, bodyTop)
+            body:SetHeight(200)
+            contentParent = body
+            card.body = body
+            card.scroll = nil
+        end
 
         local function MakeSectionLabel(text)
-            local fs = MakeText(child, text, 10, { 0.95, 0.78, 0.30, 1 })
+            local fs = MakeText(contentParent, text, 10, { 0.95, 0.78, 0.30, 1 })
             fs:SetJustifyH("LEFT")
             return fs
         end
 
         card.lookingLabel = MakeSectionLabel(L.LOOKING_FOR)
-        card.looking = MakeText(child, "", 12, { 0.95, 0.93, 0.88, 1 })
+        card.looking = MakeText(contentParent, "", 12, { 0.95, 0.93, 0.88, 1 })
         card.looking:SetJustifyH("LEFT")
         card.interestsLabel = MakeSectionLabel(L.INTERESTS)
-        card.interests = MakeText(child, "", 12, { 0.95, 0.93, 0.88, 1 })
+        card.interests = MakeText(contentParent, "", 12, { 0.95, 0.93, 0.88, 1 })
         card.interests:SetJustifyH("LEFT")
         card.bioLabel = MakeSectionLabel(L.BIO_LABEL)
-        card.bio = MakeText(child, "", 12, { 0.88, 0.85, 0.80, 1 })
+        card.bio = MakeText(contentParent, "", 12, { 0.88, 0.85, 0.80, 1 })
         card.bio:SetJustifyH("LEFT")
 
         card.LayoutText = function(self)
+            -- details is outside the scroll/body (meta line)
             if self.details then
                 self.details:SetText(self._detailsText or "")
             end
@@ -848,6 +981,13 @@ local function BuildUI()
             if y < 1 then y = 1 end
             if self.scroll and self.scroll.child and self.scroll.child.SetHeight then
                 self.scroll.child:SetHeight(y + 8)
+                if self.scroll.UpdateBar then self.scroll:UpdateBar() end
+            end
+            if self.body then
+                if self.body.SetHeight then self.body:SetHeight(y + 8) end
+                local total = math.abs(bodyTop) + y + 18
+                if total < 260 then total = 260 end
+                if self.SetHeight then self:SetHeight(total) end
             end
             if self.scroll and self.scroll.Reset then self.scroll:Reset() end
         end
@@ -1046,41 +1186,113 @@ local function BuildUI()
 
     local pScroll = CreateFrame("ScrollFrame", nil, profile)
     pScroll:SetPoint("TOPLEFT", 0, 0)
-    pScroll:SetPoint("BOTTOMRIGHT", -4, 0)
+    pScroll:SetPoint("BOTTOMRIGHT", -20, 0)
     local pChild = CreateFrame("Frame", nil, pScroll)
-    pChild:SetSize(300, 900)
+    pChild:SetSize(280, 1000)
     if pScroll.SetScrollChild then pScroll:SetScrollChild(pChild) end
     if pScroll.EnableMouseWheel then pScroll:EnableMouseWheel(true) end
+
     local pBar = CreateFrame("Frame", nil, profile)
-    pBar:SetWidth(5)
-    pBar:SetPoint("TOPRIGHT", -1, -2)
-    pBar:SetPoint("BOTTOMRIGHT", -1, 2)
+    pBar:SetWidth(16)
+    pBar:SetPoint("TOPRIGHT", -2, -2)
+    pBar:SetPoint("BOTTOMRIGHT", -2, 2)
     local pTrack = pBar:CreateTexture(nil, "BACKGROUND")
-    pTrack:SetAllPoints()
-    pTrack:SetColorTexture(0.12, 0.11, 0.10, 0.8)
-    local pThumb = pBar:CreateTexture(nil, "ARTWORK")
-    pThumb:SetSize(5, 30)
-    pThumb:SetPoint("TOP", pBar, "TOP", 0, 0)
-    pThumb:SetColorTexture(0.85, 0.72, 0.25, 0.85)
+    pTrack:SetPoint("TOPLEFT", 3, -16)
+    pTrack:SetPoint("BOTTOMRIGHT", -3, 16)
+    pTrack:SetColorTexture(0.10, 0.10, 0.10, 0.7)
+
+    local pUp = CreateFrame("Button", nil, pBar)
+    pUp:SetSize(16, 16)
+    pUp:SetPoint("TOP", pBar, "TOP", 0, 0)
+    local pUpTex = pUp:CreateTexture(nil, "ARTWORK")
+    pUpTex:SetAllPoints()
+    if not SetTextureSafe(pUpTex, "Interface\\Buttons\\UI-ScrollBar-ScrollUpButton-Up") then
+        pUpTex:SetColorTexture(0.6, 0.55, 0.3, 0.9)
+    end
+
+    local pDown = CreateFrame("Button", nil, pBar)
+    pDown:SetSize(16, 16)
+    pDown:SetPoint("BOTTOM", pBar, "BOTTOM", 0, 0)
+    local pDownTex = pDown:CreateTexture(nil, "ARTWORK")
+    pDownTex:SetAllPoints()
+    if not SetTextureSafe(pDownTex, "Interface\\Buttons\\UI-ScrollBar-ScrollDownButton-Up") then
+        pDownTex:SetColorTexture(0.6, 0.55, 0.3, 0.9)
+    end
+
+    local pThumb = CreateFrame("Button", nil, pBar)
+    pThumb:SetSize(16, 24)
+    pThumb:SetPoint("TOP", pBar, "TOP", 0, -16)
+    local pThumbTex = pThumb:CreateTexture(nil, "ARTWORK")
+    pThumbTex:SetPoint("TOPLEFT", 2, 0)
+    pThumbTex:SetPoint("BOTTOMRIGHT", -2, 0)
+    if not SetTextureSafe(pThumbTex, "Interface\\Buttons\\UI-ScrollBar-Knob") then
+        pThumbTex:SetColorTexture(0.85, 0.72, 0.25, 0.85)
+    end
+
+    local function GetProfileMaxScroll()
+        local viewH = (pScroll.GetHeight and pScroll:GetHeight()) or 0
+        local contentH = (pChild.GetHeight and pChild:GetHeight()) or 0
+        return math.max(0, contentH - viewH)
+    end
 
     local function UpdateProfileScrollBar()
-        local viewH = (pScroll.GetHeight and pScroll:GetHeight()) or 1
-        local contentH = (pChild.GetHeight and pChild:GetHeight()) or 1
-        local maxScroll = math.max(0, contentH - viewH)
+        local maxScroll = GetProfileMaxScroll()
         if maxScroll <= 0 then
             if pBar.Hide then pBar:Hide() end
             return
         end
         if pBar.Show then pBar:Show() end
-        local barH = (pBar.GetHeight and pBar:GetHeight()) or viewH
-        local thumbH = math.max(24, barH * (viewH / math.max(contentH, 1)))
+        local barH = (pBar.GetHeight and pBar:GetHeight()) or 1
+        local trackH = math.max(1, barH - 32)
+        local viewH = (pScroll.GetHeight and pScroll:GetHeight()) or 1
+        local contentH = (pChild.GetHeight and pChild:GetHeight()) or 1
+        local thumbH = math.max(18, math.floor(trackH * (viewH / math.max(contentH, 1))))
         if pThumb.SetHeight then pThumb:SetHeight(thumbH) end
         local cur = (pScroll.GetVerticalScroll and pScroll:GetVerticalScroll()) or 0
         local ratio = cur / maxScroll
-        local maxOffset = math.max(0, barH - thumbH)
+        local maxOffset = math.max(0, trackH - thumbH)
         if pThumb.ClearAllPoints then pThumb:ClearAllPoints() end
-        pThumb:SetPoint("TOP", pBar, "TOP", 0, -(maxOffset * ratio))
+        pThumb:SetPoint("TOP", pBar, "TOP", 0, -(16 + (maxOffset * ratio)))
     end
+
+    pUp:SetScript("OnClick", function()
+        local cur = (pScroll.GetVerticalScroll and pScroll:GetVerticalScroll()) or 0
+        local next = math.max(0, cur - 28)
+        if pScroll.SetVerticalScroll then pScroll:SetVerticalScroll(next) end
+        UpdateProfileScrollBar()
+    end)
+    pDown:SetScript("OnClick", function()
+        local cur = (pScroll.GetVerticalScroll and pScroll:GetVerticalScroll()) or 0
+        local next = math.min(GetProfileMaxScroll(), cur + 28)
+        if pScroll.SetVerticalScroll then pScroll:SetVerticalScroll(next) end
+        UpdateProfileScrollBar()
+    end)
+    pThumb:EnableMouse(true)
+    pThumb:RegisterForDrag("LeftButton")
+    pThumb:SetScript("OnDragStart", function(self)
+        local _, startY = 0, 0
+        if type(GetCursorPosition) == "function" then _, startY = GetCursorPosition() end
+        local scale = (self.GetEffectiveScale and self:GetEffectiveScale()) or (UIParent and UIParent:GetEffectiveScale()) or 1
+        startY = startY / scale
+        local startScroll = (pScroll.GetVerticalScroll and pScroll:GetVerticalScroll()) or 0
+        self:SetScript("OnUpdate", function()
+            local _, y = 0, 0
+            if type(GetCursorPosition) == "function" then _, y = GetCursorPosition() end
+            local s = (self.GetEffectiveScale and self:GetEffectiveScale()) or (UIParent and UIParent:GetEffectiveScale()) or 1
+            y = y / s
+            local deltaY = startY - y
+            local barH = (pBar.GetHeight and pBar:GetHeight()) or 1
+            local trackH = math.max(1, barH - 32 - ((pThumb.GetHeight and pThumb:GetHeight()) or 24))
+            local maxScroll = GetProfileMaxScroll()
+            if maxScroll <= 0 or trackH <= 0 then return end
+            local newScroll = startScroll + (deltaY / trackH) * maxScroll
+            if newScroll < 0 then newScroll = 0 end
+            if newScroll > maxScroll then newScroll = maxScroll end
+            if pScroll.SetVerticalScroll then pScroll:SetVerticalScroll(newScroll) end
+            UpdateProfileScrollBar()
+        end)
+    end)
+    pThumb:SetScript("OnDragStop", function(self) self:SetScript("OnUpdate", nil) end)
 
     pScroll:SetScript("OnMouseWheel", function(self, delta)
         local cur = (self.GetVerticalScroll and self:GetVerticalScroll()) or 0
@@ -1107,12 +1319,16 @@ local function BuildUI()
     profile.toggle.label:SetPoint("CENTER", 0, 0)
     profile.toggle:SetPoint("TOP", 0, -8)
 
-    -- Player preview card (same as discover)
-    local pCard = MakePanel(pChild, CARD_W, CARD_H, { 0.10, 0.09, 0.12, 1 })
+    -- Player preview card (same as discover, stretches)
+    local pCard = MakePanel(pChild, 280, CARD_H, { 0.10, 0.09, 0.12, 1 })
     pCard:SetPoint("TOP", 0, -44)
-    SetupCardContent(pCard)
-    if pCard.scroll and pCard.scroll.EnableMouseWheel then pCard.scroll:EnableMouseWheel(false) end
+    SetupCardContent(pCard, { stretch = true })
     profile.preview = pCard
+
+    local editFrame = CreateFrame("Frame", nil, pChild)
+    editFrame:SetSize(280, 320)
+    editFrame:SetPoint("TOP", 0, -44 - CARD_H - 16)
+    profile.editFrame = editFrame
 
     local function MakeChip(parent, label, width)
         local b = MakeButton(parent, label, width, 24, nil, function() end, 11)
@@ -1134,8 +1350,8 @@ local function BuildUI()
         return b
     end
 
-    local y = -44 - CARD_H - 16
-    local lookingLabel = MakeText(pChild, L.LOOKING_FOR, 12, { 1, 0.82, 0, 1 })
+    local y = 0
+    local lookingLabel = MakeText(editFrame, L.LOOKING_FOR, 12, { 1, 0.82, 0, 1 })
     lookingLabel:SetPoint("TOP", 0, y)
     lookingLabel:SetJustifyH("CENTER")
     y = y - 22
@@ -1145,43 +1361,43 @@ local function BuildUI()
     local totalL = 0
     for _, opt in ipairs(lookingOptions) do totalL = totalL + (lookingWidths[opt] or 84) end
     totalL = totalL + 8 * (#lookingOptions - 1)
-    local lx = (300 - totalL) / 2
+    local lx = (280 - totalL) / 2
     for _, opt in ipairs(lookingOptions) do
         local w = lookingWidths[opt] or 84
-        local chip = MakeChip(pChild, opt, w)
+        local chip = MakeChip(editFrame, opt, w)
         chip:SetPoint("TOPLEFT", lx, y)
         profile.lookingForChips[opt] = chip
         lx = lx + w + 8
     end
     y = y - 36
 
-    local interestsLabel = MakeText(pChild, L.INTERESTS, 12, { 1, 0.82, 0, 1 })
+    local interestsLabel = MakeText(editFrame, L.INTERESTS, 12, { 1, 0.82, 0, 1 })
     interestsLabel:SetPoint("TOP", 0, y)
     interestsLabel:SetJustifyH("CENTER")
     y = y - 22
     profile.interestsChips = {}
     local interestsOptions = { "Explorar", "Fashion", "RP", "PVP", "PVE", "Descanso" }
     local rowW = 86 * 3 + 8 * 2
-    local ix, iy = (300 - rowW) / 2, y
+    local ix, iy = (280 - rowW) / 2, y
     for i, opt in ipairs(interestsOptions) do
         local w = 86
-        local chip = MakeChip(pChild, opt, w)
+        local chip = MakeChip(editFrame, opt, w)
         chip:SetPoint("TOPLEFT", ix, iy)
         profile.interestsChips[opt] = chip
         ix = ix + w + 8
         if i == 3 then
-            ix = (300 - rowW) / 2
+            ix = (280 - rowW) / 2
             iy = iy - 30
         end
     end
     y = iy - 40
 
-    local bioLabel = MakeText(pChild, L.BIO_LABEL, 12, { 1, 0.82, 0, 1 })
+    local bioLabel = MakeText(editFrame, L.BIO_LABEL, 12, { 1, 0.82, 0, 1 })
     bioLabel:SetPoint("TOP", 0, y)
     bioLabel:SetJustifyH("CENTER")
     y = y - 4
 
-    local bioBox = CreateFrame("EditBox", nil, pChild, BackdropTemplateMixin and "BackdropTemplate" or nil)
+    local bioBox = CreateFrame("EditBox", nil, editFrame, BackdropTemplateMixin and "BackdropTemplate" or nil)
     bioBox:SetSize(280, 72)
     bioBox:SetPoint("TOP", 0, y - 16)
     bioBox:SetAutoFocus(false)
@@ -1207,7 +1423,7 @@ local function BuildUI()
     profile.bio = bioBox
 
     y = y - 16 - 72 - 16
-    profile.save = MakeFlatButton(pChild, L.SAVE, 160, 30, { 0.45, 0.16, 0.26, 1 }, function()
+    profile.save = MakeFlatButton(editFrame, L.SAVE, 160, 30, { 0.45, 0.16, 0.26, 1 }, function()
         local selectedLooking = {}
         for _, opt in ipairs(lookingOptions) do
             local chip = profile.lookingForChips and profile.lookingForChips[opt]
@@ -1226,9 +1442,17 @@ local function BuildUI()
     end)
     profile.save:SetPoint("TOP", 0, y)
 
-    local totalHeight = math.abs(y) + 50
-    if pChild.SetHeight then pChild:SetHeight(totalHeight) end
-    if profile.UpdateScrollBar then profile.UpdateScrollBar() end
+    local editHeight = math.abs(y) + 50
+    editFrame:SetHeight(editHeight)
+    profile.LayoutProfile = function()
+        local cardH = (pCard.GetHeight and pCard:GetHeight()) or CARD_H
+        if editFrame.ClearAllPoints then editFrame:ClearAllPoints() end
+        editFrame:SetPoint("TOP", 0, -44 - cardH - 16)
+        local totalHeight = 44 + cardH + 16 + editHeight + 20
+        if pChild.SetHeight then pChild:SetHeight(totalHeight) end
+        if profile.UpdateScrollBar then profile.UpdateScrollBar() end
+    end
+    profile.LayoutProfile()
 
     mainFrame:Hide()
     SelectTab("discover")
