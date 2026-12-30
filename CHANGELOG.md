@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.9.27] - 2026-12-29
+
+- Perfil: Guardar fuera del scroll (fijo abajo), y "Compartir mi perfil" al final del contenido.
+- Elementos del perfil centrados.
+
 ## [0.9.26] - 2026-12-29
 
 - Scrollbar con controles (arriba/abajo + arrastre) en Perfil y dentro de las tarjetas.

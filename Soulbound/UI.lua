@@ -1186,7 +1186,7 @@ local function BuildUI()
 
     local pScroll = CreateFrame("ScrollFrame", nil, profile)
     pScroll:SetPoint("TOPLEFT", 0, 0)
-    pScroll:SetPoint("BOTTOMRIGHT", -20, 0)
+    pScroll:SetPoint("BOTTOMRIGHT", -20, 44)
     local pChild = CreateFrame("Frame", nil, pScroll)
     pChild:SetSize(280, 1000)
     if pScroll.SetScrollChild then pScroll:SetScrollChild(pChild) end
@@ -1195,7 +1195,7 @@ local function BuildUI()
     local pBar = CreateFrame("Frame", nil, profile)
     pBar:SetWidth(16)
     pBar:SetPoint("TOPRIGHT", -2, -2)
-    pBar:SetPoint("BOTTOMRIGHT", -2, 2)
+    pBar:SetPoint("BOTTOMRIGHT", -2, 46)
     local pTrack = pBar:CreateTexture(nil, "BACKGROUND")
     pTrack:SetPoint("TOPLEFT", 3, -16)
     pTrack:SetPoint("BOTTOMRIGHT", -3, 16)
@@ -1296,7 +1296,7 @@ local function BuildUI()
 
     pScroll:SetScript("OnMouseWheel", function(self, delta)
         local cur = (self.GetVerticalScroll and self:GetVerticalScroll()) or 0
-        local maxH = math.max(0, ((pChild.GetHeight and pChild:GetHeight()) or 0) - ((self.GetHeight and self:GetHeight()) or 0))
+        local maxH = GetProfileMaxScroll()
         local next = cur - (delta * 28)
         if next < 0 then next = 0 end
         if next > maxH then next = maxH end
@@ -1310,24 +1310,15 @@ local function BuildUI()
     profile.scrollChild = pChild
     profile.UpdateScrollBar = UpdateProfileScrollBar
 
-    profile.toggle = MakeFlatButton(pChild, "", 280, 30, { 0.16, 0.14, 0.12, 1 }, function()
-        db.settings.shareProfile = not db.settings.shareProfile
-        RefreshProfile()
-    end)
-    profile.toggle.label:SetJustifyH("CENTER")
-    profile.toggle.label:ClearAllPoints()
-    profile.toggle.label:SetPoint("CENTER", 0, 0)
-    profile.toggle:SetPoint("TOP", 0, -8)
-
     -- Player preview card (same as discover, stretches)
     local pCard = MakePanel(pChild, 280, CARD_H, { 0.10, 0.09, 0.12, 1 })
-    pCard:SetPoint("TOP", 0, -44)
+    pCard:SetPoint("TOP", 0, -8)
     SetupCardContent(pCard, { stretch = true })
     profile.preview = pCard
 
     local editFrame = CreateFrame("Frame", nil, pChild)
     editFrame:SetSize(280, 320)
-    editFrame:SetPoint("TOP", 0, -44 - CARD_H - 16)
+    editFrame:SetPoint("TOP", 0, -8 - CARD_H - 16)
     profile.editFrame = editFrame
 
     local function MakeChip(parent, label, width)
@@ -1423,7 +1414,31 @@ local function BuildUI()
     profile.bio = bioBox
 
     y = y - 16 - 72 - 16
-    profile.save = MakeFlatButton(editFrame, L.SAVE, 160, 30, { 0.45, 0.16, 0.26, 1 }, function()
+
+    profile.toggle = MakeFlatButton(editFrame, "", 260, 30, { 0.16, 0.14, 0.12, 1 }, function()
+        db.settings.shareProfile = not db.settings.shareProfile
+        RefreshProfile()
+    end)
+    profile.toggle.label:SetJustifyH("CENTER")
+    profile.toggle.label:ClearAllPoints()
+    profile.toggle.label:SetPoint("CENTER", 0, 0)
+    profile.toggle:SetPoint("TOP", 0, y)
+    y = y - 40
+
+    local editHeight = math.abs(y) + 20
+    editFrame:SetHeight(editHeight)
+    profile.LayoutProfile = function()
+        local cardH = (pCard.GetHeight and pCard:GetHeight()) or CARD_H
+        if editFrame.ClearAllPoints then editFrame:ClearAllPoints() end
+        editFrame:SetPoint("TOP", 0, -8 - cardH - 16)
+        local totalHeight = 8 + cardH + 16 + editHeight + 20
+        if pChild.SetHeight then pChild:SetHeight(totalHeight) end
+        if profile.UpdateScrollBar then profile.UpdateScrollBar() end
+    end
+    profile.LayoutProfile()
+
+    -- Save button outside the scroll container
+    profile.save = MakeFlatButton(profile, L.SAVE, 160, 30, { 0.45, 0.16, 0.26, 1 }, function()
         local selectedLooking = {}
         for _, opt in ipairs(lookingOptions) do
             local chip = profile.lookingForChips and profile.lookingForChips[opt]
@@ -1440,19 +1455,7 @@ local function BuildUI()
         if RefreshProfile then RefreshProfile() end
         print("|cffFF6B9DSoulbound:|r", L.PROFILE_SAVED)
     end)
-    profile.save:SetPoint("TOP", 0, y)
-
-    local editHeight = math.abs(y) + 50
-    editFrame:SetHeight(editHeight)
-    profile.LayoutProfile = function()
-        local cardH = (pCard.GetHeight and pCard:GetHeight()) or CARD_H
-        if editFrame.ClearAllPoints then editFrame:ClearAllPoints() end
-        editFrame:SetPoint("TOP", 0, -44 - cardH - 16)
-        local totalHeight = 44 + cardH + 16 + editHeight + 20
-        if pChild.SetHeight then pChild:SetHeight(totalHeight) end
-        if profile.UpdateScrollBar then profile.UpdateScrollBar() end
-    end
-    profile.LayoutProfile()
+    profile.save:SetPoint("BOTTOM", profile, "BOTTOM", 0, 8)
 
     mainFrame:Hide()
     SelectTab("discover")
